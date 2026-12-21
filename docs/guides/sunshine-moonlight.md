@@ -61,13 +61,15 @@ exec /usr/bin/moonlight stream -app "Desktop" 192.168.10.1
 - Sintaxis CLI: `moonlight stream -app "<Nombre>" <host>` (la app va con `-app`; pasarla como posición da `Too many options`).
 - Config se autocargan desde `$HOME/.config/moonlight/moonlight.conf` (`HOME=/storage`).
 
-### Prueba directa por SSH (entorno de ES)
+### Lanzamiento por SSH (solo para diagnóstico)
 ```sh
 export XDG_RUNTIME_DIR=/var/run/0-runtime-dir WAYLAND_DISPLAY=wayland-1 \
        SDL_VIDEODRIVER=wayland SDL_AUDIODRIVER=pulseaudio \
        HOME=/storage XDG_CONFIG_HOME=/storage/.config
 timeout 24 moonlight stream -app Desktop 192.168.10.1
 ```
+- **Ojo**: lanzado por SSH con ES arrancado, la sesión se establece (Sunshine ve `CLIENT CONNECTED`) pero **la pantalla se queda oscura y no se oye audio en consola** (la ventana de ES queda encima y no se libera la salida). La vía que funciona es **lanzar desde ES** (scripts `.sh` del sistema moonlight) → vídeo a pantalla completa y audio OK, y sale limpio con el combo de Moonlight.
+- El test por SSH solo sirve para medir CPU/RSS del proceso o si se para ES antes.
 
 ## 3. Resultado de la prueba (2026-12-20)
 
@@ -76,7 +78,14 @@ timeout 24 moonlight stream -app Desktop 192.168.10.1
 - ES+Sway siguen residentes mientras Moonlight corre (ES ~19 % CPU/163 MB): oportunidad de recorte si se integra el streaming como app propia.
 - Conexión: Ethernet USB 100 Mb/s, RTT ~1 ms.
 
-## 4. Pendiente
-- `ViGEmBus` (v1.22.0) no instaló en modo silencioso (`/S` devolvió `0xE0000001`; winget sin paquete): probar instalador interactivo con UAC. Necesario para que el mando de la R36S llegue al PC como Xbox 360 virtual.
-- Verificar audio de la sesión en consola (el altavoz de esta unidad usa la ruta `HP` del códec; ver scorecard D1).
-- Opcional: build de `moonlight-embedded` con `platform=rk` (MPP) o decode V4L2 hantro para bajar CPU; ajustar resolución de escritorio del host a 640×480 si se quiere 1:1.
+## 4. Gamepad virtual (ViGEmBus) y estado
+
+- Instalado **ViGEmBus 1.22.0** con `winget`: `winget install --id ViGEm.ViGEmBus -e --silent` (el ID correcto es `ViGEm.ViGEmBus`; `Nefarius.ViGEmBus` no existe en winget). El instalador directo con `/S` falló (`0xE0000001`); winget sí funcionó.
+- Servicio `ViGEmBus` = Running (driver kernel `ViGEmBus.sys`), `SunshineService` reiniciado.
+- Con sesión Moonlight desde ES: Sunshine loguea `Gamepad 0 will be Xbox 360 controller (default)` y aparece el dispositivo virtual `USB\VID_045E&PID_028E\01` ("Controlador de Xbox 360 para Windows", presente).
+- Ojo al probar en `joy.cpl`: este PC ya tenía un mando virtual de **Parsec** (`USB\VID_045E&PID_028E\0FC5063`, Parsec Virtual USB Adapter). El de ViGEm es el otro (`...\01`).
+- **Confirmado por el usuario**: desde ES se ve el Desktop a pantalla completa, **se oye el audio del PC en la consola** (altavoz, ruta HP del códec) y la sesión sale limpia.
+
+## 5. Pendiente / mejoras
+- Opcional: build de `moonlight-embedded` con `platform=rk` (MPP) o decode V4L2 hantro para bajar del ~0.5 núcleo actual; ajustar resolución del escritorio del host a 640×480 si se quiere 1:1.
+- Añadir más apps/atajos ES (p. ej. apps de Sunshine para lanzar juegos directamente) y valorar ocultar ES/Sway durante el stream para liberar ~215 MB RSS.
