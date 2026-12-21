@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "name": "r36sgodot3template.zip",
+  "items": [
+    "R36S Godot3 Template.sh",
+    "r36sgodot3template"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "R36S Godot3 Template",
+    "porter": [
+      "R36S-Dev"
+    ],
+    "desc": "Plantilla 2D/3D low-poly para R36S (stack S2, condicional): Godot 3.6 GLES2 sobre FRT, 640x480, guardado atómico y mapeo gptokeyb.",
+    "inst": "Listo para ejecutar tras exportar gamedata/game.pck (ver README de la plantilla).",
+    "genres": [
+      "template"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": "frt_3.6",
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}
