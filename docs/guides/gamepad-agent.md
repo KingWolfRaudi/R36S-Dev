@@ -127,15 +127,15 @@ systemctl start r36s-pad-agent
   - `flags=0x01` durante todo el modo grab; ES sigue vivo tras la prueba.
 - **Receiver Windows (`--print`) con paquetes UDP locales** (Python → 127.0.0.1:47999): decodifica
   y muestra cambios de estado (`btn=0x1000`, `lt=255 lx=32767 ly=-32767`), `bad=0 lost=0`.
-- **Consola -> PC por Ethernet**: el agente envía 625 paquetes/5 s (`errors=0`) pero el receiver
-  Windows recibió 0 → **bloqueo del firewall de Windows (perfil Público)**; falta permitir la app
-  o la regla UDP 47999. No es fallo del agente ni del protocolo.
-- **Push a GitHub pendiente**: commit local `93dd5c8` creado; `git push` falló con 403 porque la
-  credencial de git de este PC es de la cuenta `Hugin-Devs` (sin permiso en `KingWolfRaudi/R36S-Dev`).
-  Hace falta autenticar `KingWolfRaudi` (PAT o cambiar credencial) para subir el commit.
-- Pendiente cuando vuelva el usuario:
-  1. Aceptar el aviso de firewall / crear regla y verificar `--print` desde la consola.
-  2. Probar botones/ejes reales (`--print` muestra cambios; o `joy.cpl` con el mando ViGEm).
-  3. Verificar dirección de sticks (invert_y por defecto estándar; si algún eje sale al revés usar `--no-invert-y` o ajustar config).
-  4. Probar Fn+Start (salida) y EVIOCGRAB con ES (modo dedicado).
-  5. Medir latencia extremo a extremo (el RTT Ethernet PC<->consola es ~1 ms).
+- **Consola -> PC por Ethernet (firewall permitido por el usuario)**: verificado extremo a extremo.
+  - `--print` (puerto 47999): `link up from 192.168.10.15`, `total=874 bad=0 lost=0`, watchdog
+    `timeout (1000 ms) -> neutral state` al terminar; agente `sent=625 rate=125.0Hz errors=0 battery=92%`.
+  - Modo ViGEm (puerto 48001): mando virtual `USB\VID_045E&PID_028E\01` presente durante la sesión,
+    `total=998 bad=0 lost=0 upd_err=0 link=up src=192.168.10.15`, y desenchufado limpiamente al salir.
+- **Push a GitHub**: pendiente de que el usuario pulse *Push origin* en GitHub Desktop (el CLI usa
+  la credencial de `Hugin-Devs`; GitHub Desktop está autenticado como `KingWolfRaudi`).
+- Pendiente (requiere usuario):
+  1. Probar botones/ejes reales con el mando virtual (`joy.cpl`) o `--print`.
+  2. Verificar dirección de sticks (invert_y por defecto estándar; si algún eje sale al revés usar `--no-invert-y` o ajustar config).
+  3. Probar Fn+Start (salida) y EVIOCGRAB con ES (modo dedicado) con mandos físicos.
+  4. Medir latencia extremo a extremo (el RTT Ethernet PC<->consola es ~1 ms).
