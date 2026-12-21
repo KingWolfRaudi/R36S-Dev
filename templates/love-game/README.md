@@ -31,6 +31,8 @@ Modo probe automático (para F1/CI): `love r36slovetemplate/gamedata --probe` o 
 
 Notas F1: en LÖVE 11.5 el botón lógico del mando se consulta con `Joystick:isGamepadDown` (no `getGamepadButton`). El nombre del lanzador debe ser ASCII (`R36S Love Template.sh`); un `Ö` en el nombre se corrompe al copiar desde Windows y PortMaster lo marca como puerto desconocido.
 
+Escena de calibración F3: `R36S_STRESS=1` activa `src/stress.lua` (200 entidades móviles + 500 partículas). Combinado con `R36S_PROBE=1 R36S_PROBE_SECS=15` mide FPS sostenidos. Medido en R36S: **60 fps** (sostiene el presupuesto 2D de S1).
+
 Tests de lógica pura (Lua 5.1+):
 
 ```bash

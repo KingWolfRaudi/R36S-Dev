@@ -14,6 +14,7 @@ local SAVE_EVERY_SECS = 2.0
 local saved
 local input
 local beep
+local stress
 local save_timer = 0
 local probe = { enabled = false, elapsed = 0, lines = {} }
 
@@ -154,6 +155,9 @@ function love.load(args)
 
   beep = make_beep()
   new_target()
+  if os.getenv("R36S_STRESS") == "1" then
+    stress = require("src.stress").new()
+  end
   local probe_requested = has_arg(args, "--probe") or os.getenv("R36S_PROBE") == "1"
   if probe_requested then start_probe(joysticks, joystick) end
 end
@@ -177,22 +181,26 @@ function love.update(dt)
     return
   end
 
-  local dx, dy = input:axis()
-  local p = game.player
-  p.x = math.max(PLAYER_RADIUS, math.min(WIDTH - PLAYER_RADIUS, p.x + dx * PLAYER_SPEED * dt))
-  p.y = math.max(PLAYER_RADIUS + 24, math.min(HEIGHT - PLAYER_RADIUS, p.y + dy * PLAYER_SPEED * dt))
+  if stress then
+    stress:update(dt)
+  else
+    local dx, dy = input:axis()
+    local p = game.player
+    p.x = math.max(PLAYER_RADIUS, math.min(WIDTH - PLAYER_RADIUS, p.x + dx * PLAYER_SPEED * dt))
+    p.y = math.max(PLAYER_RADIUS + 24, math.min(HEIGHT - PLAYER_RADIUS, p.y + dy * PLAYER_SPEED * dt))
 
-  local tx, ty = game.target.x - p.x, game.target.y - p.y
-  if tx * tx + ty * ty <= (PLAYER_RADIUS + TARGET_RADIUS) ^ 2 then
-    game.score = game.score + 1
-    if game.score > game.best then
-      game.best = game.score
-      saved:set("best", game.best)
-      mark_dirty()
+    local tx, ty = game.target.x - p.x, game.target.y - p.y
+    if tx * tx + ty * ty <= (PLAYER_RADIUS + TARGET_RADIUS) ^ 2 then
+      game.score = game.score + 1
+      if game.score > game.best then
+        game.best = game.score
+        saved:set("best", game.best)
+        mark_dirty()
+      end
+      beep:stop()
+      beep:play()
+      new_target()
     end
-    beep:stop()
-    beep:play()
-    new_target()
   end
 
   save_timer = save_timer + dt
@@ -207,6 +215,13 @@ local function draw_hud()
   love.graphics.setColor(1, 1, 1, 1)
   love.graphics.print("R36S · S1 LOVE 11.5 · 640x480", 12, 10)
   love.graphics.print(string.format("Puntos: %d   Mejor: %d", game.score, game.best), 12, 30)
+  if stress then
+    love.graphics.print(
+      string.format("STRESS: %d entidades + %d particulas", #stress.entities, #stress.particles),
+      12,
+      50
+    )
+  end
   love.graphics.setColor(0.75, 0.8, 0.9, 1)
   love.graphics.print("Mueve: cruceta/stick/teclado  ·  Salir: Fn+Start (Esc en PC)", 12, HEIGHT - 24)
   love.graphics.print(
@@ -233,13 +248,17 @@ local function draw_calibration()
 end
 
 function love.draw()
-  local p = game.player
-  local t = game.target
+  if stress then
+    stress:draw()
+  else
+    local p = game.player
+    local t = game.target
 
-  love.graphics.setColor(0.95, 0.75, 0.25, 1)
-  love.graphics.circle("fill", t.x, t.y, TARGET_RADIUS)
-  love.graphics.setColor(0.35, 0.85, 0.95, 1)
-  love.graphics.rectangle("fill", p.x - PLAYER_RADIUS, p.y - PLAYER_RADIUS, PLAYER_RADIUS * 2, PLAYER_RADIUS * 2)
+    love.graphics.setColor(0.95, 0.75, 0.25, 1)
+    love.graphics.circle("fill", t.x, t.y, TARGET_RADIUS)
+    love.graphics.setColor(0.35, 0.85, 0.95, 1)
+    love.graphics.rectangle("fill", p.x - PLAYER_RADIUS, p.y - PLAYER_RADIUS, PLAYER_RADIUS * 2, PLAYER_RADIUS * 2)
+  end
 
   draw_hud()
   if input:is_calibrating() then draw_calibration() end
