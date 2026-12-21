@@ -7,8 +7,8 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 | Estilo / alcance | Stack | Runtime | Plantilla |
 |---|---|---|---|
 | 2D pixel-art/retro: arcade, acción, plataformas, puzzle, roguelike, shmup; HUD/menús simples | **S1 — LÖVE 11.5** | `love_11.5` (compartido) | `templates/love-game/` |
-| 2D con mucho contenido/UI/escenas: RPG, aventura, gestión, táctica, narrativo; 3D low-poly por turnos/isométrico | **S2 — Godot 3.6 GLES2 + FRT** (condicional a F1) | `frt_3.6` (fallback `frt_3.5.2`) | `templates/godot3-game/` |
-| 3D real/low-poly en tiempo real (PS1/early-3D); 2D denso que no cabe en S1/S2; port de motor C/C++ | **S3 — Rust + SDL2 + GLES 3.2** | binario propio | `templates/native-rust/` |
+| 2D con mucho contenido/UI/escenas: RPG, aventura, gestión, táctica, narrativo; 3D low-poly por turnos/isométrico; **poca lógica activa por frame** | **S2 — Godot 3.6 GLES2 + FRT** (confirmado F1; alcance restringido F3) | `frt_3.6` (fallback `frt_3.5.2`) | `templates/godot3-game/` |
+| 3D real/low-poly en tiempo real (PS1/early-3D); **acción 2D con muchas entidades activas por frame**; port de motor C/C++ | **S3 — Rust + SDL2 + GLES 3.2** | binario propio | `templates/native-rust/` |
 
 **Árbol de decisión**
 
@@ -76,7 +76,7 @@ Límites operativos. Los presupuestos por stack se están calibrando en F3 (`doc
 
 **Calibración F3 (probes de 15 s + soaks de 60 min; detalle en `docs/scorecards/f3-calibration.md`)**:
 - **S1 LÖVE**: 200 entidades + 500 partículas → 60 fps. Soak 60 min: CPU 0.39 núcleos, RSS 70 MB, **SoC máx 77.3 °C** → ✅ con techo 80 °C (❌ con el objetivo inicial 70/75, ya descartado).
-- **S2 Godot 3.6 + FRT**: `_draw()` inmediato con `draw_circle`/`draw_rect` → 200+500 = 32 fps, 100+250 = 49 fps, 60+150 = 60 fps **pero SoC 85 °C en <5 min**; 30+75 también supera 83 °C en 90 s → **rechazado para gameplay numeroso**. Usar `Sprite`/`AnimatedSprite`/`MultiMeshInstance2D` para entidades y partículas; `_draw()` solo HUD/efectos contados. Presupuesto S2 provisional: CPU sostenida ≤0.6 núcleos, escena de sprites, pendiente soak de 60 min que confirme ≤80 °C.
+- **S2 Godot 3.6 + FRT**: `_draw()` inmediato (200+500 = 32 fps; 60+150 = 60 fps pero SoC 85 °C en <5 min y apagón por baja tensión) y `MultiMeshInstance2D` (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) → **rechazado para gameplay con decenas de entidades actualizadas por frame en GDScript**. El coste es de lógica GDScript, no de dibujo. **Alcance S2 revisado**: UI/contenido/turnos/lógica ligera; acción 2D densa → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego debe pasar su soak de 60 min ≤80 °C.
 - **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps; soak 60 min: CPU 0.13 núcleos, RSS 51 MB, **SoC máx 79.6 °C** (margen 0.4 °C) → ✅ con techo 80 °C. Binario ~530 KB stripped. Pendiente probar más draw calls (presupuesto de ≤150 draw calls sin medir aún).
 - **Techo térmico revisado**: SoC máx ≤80 °C en soak de 60 min (`soak_summary.py` por defecto `--max-temp 80 --alarm-temp 80`). Trips kernel: 70/85 pasivos, 115 crítico. El calor lo manda GPU/overdraw (partículas, transparencias, resolución) más que la CPU; 10–20 min para estabilizar.
 
@@ -147,4 +147,4 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
   - Consumo en descarga: reposo ~0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.78 A (presupuesto ≤1.2 A). Salud de batería 99.4 %.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
-- **F3 (calibración)**: ⏳ casi cerrado — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 80 °C; S2 rechazado con primitivas inmediatas (85 °C) y pendiente de escena de sprites/MultiMesh que cumpla. Presupuestos y versiones definitivas por congelar. Detalle en `docs/scorecards/f3-calibration.md`.
+- **F3 (calibración)**: ⏳ cierre documental pendiente — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 80 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera y acción 2D densa derivada a S3. Versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.

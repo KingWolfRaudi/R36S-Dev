@@ -1,7 +1,7 @@
 # F3 — Calibración de presupuestos y soak de 60 min por stack
 
 - **Fecha**: 2026-12-21 (11:30 → 13:55, hora consola).
-- **Estado**: ⏳ **Casi cerrado**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado** (techo SoC ≤80 °C); S2 rechazado térmicamente en sus dos escenas de prueba (pendiente escena ligera basada en sprites/MultiMesh). Presupuestos definitivos y congelado de versiones pendientes de cerrar.
+- **Estado**: ⏳ **Casi cerrado**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado** (techo SoC ≤80 °C); S2 rechazado térmicamente también con MultiMesh (20+50 ya llega a 83.5 °C con cargador). Conclusión F3 para S2: reservarlo a UI/contenido/turnos con poca lógica por frame o escalar acción 2D a S3. Versiones congeladas abajo; presupuestos definitivos de S2 pendientes de decisión de alcance.
 - **Escenas**: modos `R36S_STRESS` en las tres plantillas (S1 `src/stress.lua`, S2 `main.gd`, S3 `main.rs`). Datos en `docs/scorecards/f3-data/`.
 
 ## Presupuesto térmico revisado (decisión F3)
@@ -28,6 +28,8 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 | **S1 LÖVE** | 200 ent. + 500 part. | 3598 s ✅ | 0.39 núc. | 70.1 / 70.4 MB | 74.3 / **77.3 °C** | 72.7 / **75.4 °C** | 0.87 A (descarga) | ✅ pasa revisado; ❌ fallaba el inicial 70/75 |
 | **S2 Godot** | 60 ent. + 150 part. `_draw()` | 283 s (apagón) ❌ | 1.02 núc. | 174.4 / 178.1 MB | 82.4 / **85.0 °C** | 80.8 / **83.5 °C** | 1.07 A (pico 1.23) | ❌ rechazado |
 | **S2 Godot** | 30 ent. + 75 part. `_draw()` | ~95 s (abortado) ❌ | 0.65–0.72 núc. | 170.7 MB | ~83.8 °C a los 90 s | ~82.3 °C | +0.4–0.5 A (carga) | ❌ rechazado; tendencia a >84 °C |
+| **S2 Godot** | 60 ent. + 150 part. `MultiMeshInstance2D` | 80 s (abortado) ❌ | **0.88 núc.** | 151.8 MB | 81.2 → **85.4 °C** (máx a los 30 s) | 81.9 / 82.7 °C | +0.45 A (carga) | ❌ rechazado; toca el trip pasivo de 85 °C |
+| **S2 Godot** | 20 ent. + 50 part. `MultiMeshInstance2D` | 80 s (abortado) ❌ | **0.58 núc.** | 151.5 MB | 80.4 → **83.5 °C** (desde 64.6 °C en reposo) | 79.2 / 80.8 °C | +0.48 A (carga) | ❌ rechazado con cargador; pendiente repetir en descarga si se quiere presupuesto S2 más alto |
 | **S3 Rust** | 1728 cubos / 20 736 tris | 3594 s ✅ | 0.13 núc. | 51.0 / 51.0 MB | 75.7 / **79.6 °C** | 75.0 / **78.1 °C** | +0.53 A (cargando) | ✅ pasa revisado con margen 0.4 °C; vigilar en juego real |
 
 ### S1 LÖVE · `R36S_STRESS=1` (200 + 500) — 60 min completado
@@ -41,8 +43,11 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 
 1. **60 + 150 primitivas inmediatas** (`f3-data/soak-f3-s2-partial.csv`, 283 s): CPU 1.02 núcleos, RSS 174 MB, SoC 82.7 → **85.0 °C**, GPU 83.5 °C, corriente 1.07 A (pico 1.23). La consola se apagó a los ~5 min: el gauge marcaba 45–48 % pero la celda caía a 3.06 V con 1.06 A (batería mal calibrada bajo carga; no fue el crítico térmico de 115 °C).
 2. **30 + 75 primitivas inmediatas** (`f3-data/soak-f3-s2lite-partial.csv`, 13:53:24 → abortado a los ~95 s): CPU 0.65–0.72 núcleos, RSS 170.7 MB, SoC 78.1 °C a los 0 s → **83.8 °C a los 90 s** (GPU 82.3 °C), subiendo. Abortado por SSH para no alcanzar el trip de 85 °C.
-- **Conclusión**: `_draw()` con `draw_circle`/`draw_rect` por entidad **no es apto para gameplay numeroso** en Godot 3 GLES2 sobre esta GPU/CPU. Debe usarse `Sprite`/`AnimatedSprite`/`MultiMeshInstance2D` para entidades y partículas (el `_draw()` solo para HUD/efectos contados). La escena mínima de S2 (2 objetos) midió 0.41 núcleos / 144 MB / 65.8 °C en 30 s (F1).
-- **Presupuesto S2 revisado (provisional)**: CPU sostenida ≤0.6 núcleos, RSS ≤256 MB (objetivo 220), y escena real basada en sprites; **pendiente** un soak de 60 min con escena de sprites que confirme ≤80 °C.
+3. **MultiMesh (`R36S_STRESS=1`, modo por defecto)** — barrido de rendimiento (probe 10 s): 200+500 → 39 fps, 120+300 → 49 fps, 100+250 → 59 fps, 80+200 → 59 fps, **60+150 → 60 fps**. El coste no es de dibujo (2 MultiMesh = 2 draw calls) sino de la **lógica GDScript por entidad/frame** (`set_instance_transform_2d` + diccionarios):
+   - **60+150** (`f3-data/soak-f3-s2mm-60x150-partial.csv`, 80 s): CPU 0.82–0.93 (avg 0.88) núcleos, RSS 151.8 MB, SoC 81.2 → **85.4 °C** a los 30 s (toca el trip pasivo de 85 °C), GPU máx 82.7 °C. Abortado.
+   - **20+50** (`f3-data/soak-f3-s2mm-20x50-partial.csv`, 80 s, tras 80 s de enfriamiento con cargador): SoC 64.6 °C en reposo → 80.4 °C a los 12 s → **83.5 °C** a los 70 s; CPU avg 0.58 núcleos, RSS 151.5 MB. Abortado.
+- **Conclusión S2**: en Godot 3 GLES2 sobre esta consola, cualquier escena con docenas de entidades actualizadas por frame en GDScript (dibujo inmediato **o** MultiMesh) cuesta ~0.6–1.0 núcleos de CPU y lleva el SoC a 83–85 °C, por encima del techo de 80 °C (y con cargador conectado parte del calor es de la carga). Solo la escena mínima de F1 (2 objetos estáticos, 0.41 núcleos / 144 MB / 65.8 °C en 30 s en descarga) queda holgada.
+- **Presupuesto S2 revisado**: reservar S2 a **UI/contenido/turnos/lógica de baja frecuencia** (pocas entidades activas por frame); para **acción 2D con muchas entidades** escalar a **S3 nativo** (S3 mueve 20 736 triángulos con 0.13 núcleos). Si un juego S2 necesita más, reducir entidades activas/frecuencia de actualización y validar soak de 60 min ≤80 °C. No se ha obtenido ningún soak de 60 min de S2 que cumpla; el presupuesto definitivo de S2 queda condicionado a esta restricción de alcance.
 
 ### S3 Rust nativo · `R36S_STRESS=3d` (1728 cubos, 20 736 triángulos, 1 draw call) — 60 min completado
 
@@ -59,12 +64,25 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 4. **Batería**: el gauge se desvía bajo carga fuerte (45 % con celda a 3.06 V → apagón). En soaks en descarga, usar también salvaguarda de tensión (`voltage_avg` < 3.3 V) y cargar antes de tandas largas. Con cargador, `current_avg` es positivo y no sirve para consumo; usar las medidas de F1.
 5. **Tiempo de estabilización térmica**: 10–20 min; los probes de 15 s subestiman la temperatura final (S1: 68–69 °C a los 30 s vs 77 °C a los 19 min).
 
+## Versiones congeladas (F3, 2026-12-21)
+
+| Componente | Versión / release | SHA256 / referencia |
+|---|---|---|
+| LÖVE (runtime PortMaster `love_11.5`) | 11.5 | `love.aarch64` = `c6c64453ed6163c8aeb14d303bad1e4d9ecc4d628097b3c6420ada2fa6a8690f` |
+| Godot 3 | 3.6.stable (`Godot_v3.6-stable_linux_headless.64` para exportar PCK) | `3.6.stable.official.de2f0f147` |
+| FRT runtime PortMaster `frt_3.6.squashfs` | release `2025-01-22_1104` | `0907fdda3d78bad97b69ad9fe5084d016a8525a778bd382dd9a9db0f873e493e` |
+| PortMaster ROCKNIX | `2026.06.23-0015` | — |
+| SDL2 del sistema | 2.32.10 (`libSDL2-2.0.so.0.3200.10`) | — |
+| Rust S3: sdl2 / glow / glam | 0.39.0 / 0.18.0 / 0.34.4 (fijados en `Cargo.lock`) | — |
+| Plantilla S3 compilada | binario aarch64 529 KB | `20db4bebafc0537f30aca639aad6a5d690f1929320d4d4dae97144e1e8919f8c` |
+| ROCKNIX | `20261201`, kernel 7.1.2, glibc 2.44 | — |
+
 ## Criterios de cierre de F3
 
 - [x] Probes cortos de rendimiento S1/S2/S3.
 - [x] Soak 60 min S1 → ✅ con techo revisado 80 °C (rechazado con el inicial 70/75).
 - [x] Soak 60 min S3 → ✅ con techo revisado 80 °C (margen 0.4 °C).
-- [x] S2 escenas inmediatas 60+150 y 30+75 → ❌ rechazadas térmicamente; guía actualizada a sprites/MultiMesh.
-- [ ] Soak 60 min S2 con escena ligera basada en sprites/MultiMesh que cumpla ≤80 °C (o aceptar S2 con presupuesto conservador y escena mínima como referencia).
+- [x] S2 `_draw()` inmediato (60+150, 30+75) y MultiMesh (60+150, 20+50) → ❌ rechazados térmicamente con cargador; alcance S2 restringido a UI/contenido/lógica ligera; acción 2D densa → S3.
 - [x] `soak_summary.py` con techo revisado (80 °C) y tests (8/8).
-- [ ] Congelar presupuestos definitivos y versiones/SHAs en ADR y guía.
+- [x] Versiones/SHAs congelados (tabla de arriba).
+- [ ] Presupuestos definitivos de S2 en ADR/guía según la restricción de alcance (cierre documental).
