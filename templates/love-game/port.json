@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "name": "r36slovetemplate.zip",
+  "items": [
+    "R36S Love Template.sh",
+    "r36slovetemplate"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "R36S LÖVE Template",
+    "porter": [
+      "R36S-Dev"
+    ],
+    "desc": "Plantilla nativa 2D para R36S (stack S1): LÖVE 11.5, 640x480, guardado atómico, mando SDL con calibración y salida Fn+Start.",
+    "inst": "Listo para ejecutar.",
+    "genres": [
+      "template"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}
