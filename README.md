@@ -25,6 +25,7 @@ assets/overlays/          # DTBO verificados (panel r36s-panel4)
 
 ## Documentación
 
+- [HARDWARE.md](HARDWARE.md): ficha técnica de la consola (SoC, GPU, RAM, pantalla, audio, energía, mandos, puertos, software y métricas medidas).
 - [Panel de la R36S con ROCKNIX](docs/hardware/panel-r36s-rocknix.md): overlay `r36s-panel4` (`mipi-panel.dtbo`).
 - [D1/F0 — Scorecard ROCKNIX en R36S original](docs/scorecards/d1-rocknix-r36s.md): recon on-device y pruebas (zram, audio ruta HP, mando, streaming).
 - [Guía Sunshine + Moonlight](docs/guides/sunshine-moonlight.md): host Windows, emparejamiento, scripts ES, ViGEmBus.
