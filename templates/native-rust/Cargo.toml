@@ -21,7 +21,7 @@ required-features = ["window"]
 [features]
 # Por defecto: SDL2 dinámico del sistema (ROCKNIX trae SDL2 2.32.10 con Wayland).
 default = ["window"]
-window = ["dep:sdl2", "dep:glow"]
+window = ["dep:sdl2", "dep:glow", "dep:glam"]
 # Opcional: SDL2 estático compilado desde fuente. Requiere sysroot cruzado con
 # cabeceras Wayland/xkbcommon para que el backend Wayland quede habilitado.
 sdl2-bundled = ["sdl2/bundled", "sdl2/static-link"]
@@ -29,6 +29,7 @@ sdl2-bundled = ["sdl2/bundled", "sdl2/static-link"]
 [dependencies]
 sdl2 = { version = "0.39", optional = true, default-features = false }
 glow = { version = "0.18", optional = true }
+glam = { version = "0.34", optional = true }
 
 [profile.release]
 opt-level = 3

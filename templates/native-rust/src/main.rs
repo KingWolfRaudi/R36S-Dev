@@ -29,6 +29,7 @@ fn main() {
 mod app {
     use std::time::Instant;
 
+    use glam::{Mat4, Vec3, Vec4};
     use glow::HasContext;
     use r36s_native_template::input::{clamp_vector, ndc_delta, normalize_axis, DEADZONE};
     use r36s_native_template::save::{default_save_path, Save};
@@ -97,6 +98,120 @@ void main() {
 }
 "#;
 
+    const VS_STRESS_GLES: &str = r#"#version 300 es
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_color;
+uniform mat4 u_mvp;
+out vec3 v_color;
+void main() {
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+    v_color = a_color;
+}
+"#;
+
+    const FS_STRESS_GLES: &str = r#"#version 300 es
+precision mediump float;
+in vec3 v_color;
+out vec4 o_color;
+void main() {
+    o_color = vec4(v_color, 1.0);
+}
+"#;
+
+    const VS_STRESS_GL: &str = r#"#version 330 core
+layout(location = 0) in vec3 a_pos;
+layout(location = 1) in vec3 a_color;
+uniform mat4 u_mvp;
+out vec3 v_color;
+void main() {
+    gl_Position = u_mvp * vec4(a_pos, 1.0);
+    v_color = a_color;
+}
+"#;
+
+    const FS_STRESS_GL: &str = r#"#version 330 core
+in vec3 v_color;
+out vec4 o_color;
+void main() {
+    o_color = vec4(v_color, 1.0);
+}
+"#;
+
+    /// Escena de calibración F3: campo de 12x12x12 cubos (20 736 triángulos,
+    /// 1 draw call) que rota en 3D. Se activa con `R36S_STRESS=1` o `3d`.
+    struct StressScene {
+        program: glow::Program,
+        vao: glow::VertexArray,
+        vbo: glow::Buffer,
+        u_mvp: Option<glow::UniformLocation>,
+        vertex_count: i32,
+    }
+
+    fn build_cube_field() -> (Vec<f32>, usize, usize) {
+        const CORNERS: [[f32; 3]; 8] = [
+            [-1.0, -1.0, -1.0],
+            [1.0, -1.0, -1.0],
+            [1.0, 1.0, -1.0],
+            [-1.0, 1.0, -1.0],
+            [-1.0, -1.0, 1.0],
+            [1.0, -1.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [-1.0, 1.0, 1.0],
+        ];
+        const FACES: [[usize; 4]; 6] = [
+            [4, 5, 6, 7],
+            [1, 0, 3, 2],
+            [0, 4, 7, 3],
+            [5, 1, 2, 6],
+            [3, 7, 6, 2],
+            [0, 1, 5, 4],
+        ];
+        const GRID: i32 = 12;
+        const HALF: f32 = 0.11;
+        let mut data: Vec<f32> = Vec::with_capacity((GRID * GRID * GRID) as usize * 36 * 6);
+        let mut cubes = 0usize;
+        for gx in 0..GRID {
+            for gy in 0..GRID {
+                for gz in 0..GRID {
+                    let center = [
+                        (gx as f32 - 5.5) * 0.42,
+                        (gy as f32 - 5.5) * 0.42,
+                        (gz as f32 - 5.5) * 0.42,
+                    ];
+                    let r = 0.35 + 0.60 * (gx as f32 / (GRID - 1) as f32);
+                    let g = 0.35 + 0.60 * (gy as f32 / (GRID - 1) as f32);
+                    let b = 0.35 + 0.60 * (gz as f32 / (GRID - 1) as f32);
+                    for face in &FACES {
+                        for corner_index in [face[0], face[1], face[2], face[0], face[2], face[3]] {
+                            let corner = CORNERS[corner_index];
+                            data.extend_from_slice(&[
+                                center[0] + corner[0] * HALF,
+                                center[1] + corner[1] * HALF,
+                                center[2] + corner[2] * HALF,
+                                r,
+                                g,
+                                b,
+                            ]);
+                        }
+                    }
+                    cubes += 1;
+                }
+            }
+        }
+        (data, cubes, cubes * 12)
+    }
+
+    fn perspective_gl(fov_y: f32, aspect: f32, near: f32, far: f32) -> Mat4 {
+        let f = 1.0 / (fov_y * 0.5).tan();
+        let nf = 1.0 / (near - far);
+        Mat4::from_cols(
+            Vec4::new(f / aspect, 0.0, 0.0, 0.0),
+            Vec4::new(0.0, f, 0.0, 0.0),
+            Vec4::new(0.0, 0.0, (far + near) * nf, -1.0),
+            Vec4::new(0.0, 0.0, 2.0 * far * near * nf, 0.0),
+        )
+    }
+
     pub fn run() -> Result<(), String> {
         let sdl = sdl2::init()?;
         let video = sdl.video()?;
@@ -109,6 +224,7 @@ void main() {
             gl_attr.set_double_buffer(true);
             gl_attr.set_multisample_buffers(0);
             gl_attr.set_multisample_samples(0);
+            gl_attr.set_depth_size(24);
         }
 
         let window = video
@@ -175,6 +291,53 @@ void main() {
             gl.bind_vertex_array(None);
             (vao, vbo)
         };
+
+        // Escena de calibración F3 (opcional): campo de cubos 3D con 20 736 triángulos.
+        let stress_enabled = matches!(
+            std::env::var("R36S_STRESS").as_deref(),
+            Ok("1") | Ok("3d")
+        );
+        let mut stress: Option<StressScene> = None;
+        if stress_enabled {
+            let (stress_vs, stress_fs) = if is_gles {
+                (VS_STRESS_GLES, FS_STRESS_GLES)
+            } else {
+                (VS_STRESS_GL, FS_STRESS_GL)
+            };
+            let stress_program = unsafe { link_program(&gl, stress_vs, stress_fs)? };
+            let u_mvp = unsafe { gl.get_uniform_location(stress_program, "u_mvp") };
+            let (data, cubes, triangles) = build_cube_field();
+            let vertex_count = (data.len() / 6) as i32;
+            let (stress_vao, stress_vbo) = unsafe {
+                let vao = gl.create_vertex_array()?;
+                let vbo = gl.create_buffer()?;
+                gl.bind_vertex_array(Some(vao));
+                gl.bind_buffer(glow::ARRAY_BUFFER, Some(vbo));
+                let bytes = std::slice::from_raw_parts(
+                    data.as_ptr().cast::<u8>(),
+                    std::mem::size_of_val(data.as_slice()),
+                );
+                gl.buffer_data_u8_slice(glow::ARRAY_BUFFER, bytes, glow::STATIC_DRAW);
+                let stride = (6 * std::mem::size_of::<f32>()) as i32;
+                let color_offset = (3 * std::mem::size_of::<f32>()) as i32;
+                gl.enable_vertex_attrib_array(0);
+                gl.vertex_attrib_pointer_f32(0, 3, glow::FLOAT, false, stride, 0);
+                gl.enable_vertex_attrib_array(1);
+                gl.vertex_attrib_pointer_f32(1, 3, glow::FLOAT, false, stride, color_offset);
+                gl.bind_buffer(glow::ARRAY_BUFFER, None);
+                gl.bind_vertex_array(None);
+                gl.enable(glow::DEPTH_TEST);
+                (vao, vbo)
+            };
+            println!("STRESS=3d cubes={cubes} triangles={triangles} vertices={vertex_count}");
+            stress = Some(StressScene {
+                program: stress_program,
+                vao: stress_vao,
+                vbo: stress_vbo,
+                u_mvp,
+                vertex_count,
+            });
+        }
 
         // Mando: GameController de SDL2. PortMaster exporta SDL_GAMECONTROLLERCONFIG.
         let controller_subsystem = sdl.game_controller()?;
@@ -280,16 +443,39 @@ void main() {
             offset.0 = (offset.0 + step_x).clamp(-0.75, 0.75);
             offset.1 = (offset.1 + step_y).clamp(-0.75, 0.75);
 
-            unsafe {
-                gl.clear_color(0.06, 0.07, 0.10, 1.0);
-                gl.clear(glow::COLOR_BUFFER_BIT);
-                gl.use_program(Some(program));
-                gl.uniform_1_f32(u_time.as_ref(), elapsed);
-                gl.uniform_2_f32(u_offset.as_ref(), offset.0, offset.1);
-                gl.bind_vertex_array(Some(vao));
-                gl.draw_arrays(glow::TRIANGLES, 0, 3);
-                gl.bind_vertex_array(None);
-                gl.use_program(None);
+            if let Some(scene) = stress.as_ref() {
+                let aspect = WIDTH as f32 / HEIGHT as f32;
+                let projection = perspective_gl(60f32.to_radians(), aspect, 0.1, 50.0);
+                let view = Mat4::from_translation(Vec3::new(0.0, 0.0, -4.8));
+                let model = Mat4::from_rotation_x(0.35) * Mat4::from_rotation_y(elapsed * 0.4);
+                let mvp = projection * view * model;
+                unsafe {
+                    gl.clear_color(0.06, 0.07, 0.10, 1.0);
+                    gl.clear(glow::COLOR_BUFFER_BIT | glow::DEPTH_BUFFER_BIT);
+                    gl.enable(glow::DEPTH_TEST);
+                    gl.use_program(Some(scene.program));
+                    gl.uniform_matrix_4_f32_slice(
+                        scene.u_mvp.as_ref(),
+                        false,
+                        &mvp.to_cols_array(),
+                    );
+                    gl.bind_vertex_array(Some(scene.vao));
+                    gl.draw_arrays(glow::TRIANGLES, 0, scene.vertex_count);
+                    gl.bind_vertex_array(None);
+                    gl.use_program(None);
+                }
+            } else {
+                unsafe {
+                    gl.clear_color(0.06, 0.07, 0.10, 1.0);
+                    gl.clear(glow::COLOR_BUFFER_BIT);
+                    gl.use_program(Some(program));
+                    gl.uniform_1_f32(u_time.as_ref(), elapsed);
+                    gl.uniform_2_f32(u_offset.as_ref(), offset.0, offset.1);
+                    gl.bind_vertex_array(Some(vao));
+                    gl.draw_arrays(glow::TRIANGLES, 0, 3);
+                    gl.bind_vertex_array(None);
+                    gl.use_program(None);
+                }
             }
             window.gl_swap_window();
 
@@ -326,6 +512,11 @@ void main() {
             eprintln!("aviso: no se pudo guardar al salir: {err}");
         }
         unsafe {
+            if let Some(scene) = stress {
+                gl.delete_buffer(scene.vbo);
+                gl.delete_vertex_array(scene.vao);
+                gl.delete_program(scene.program);
+            }
             gl.delete_buffer(vbo);
             gl.delete_vertex_array(vao);
             gl.delete_program(program);

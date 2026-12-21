@@ -44,7 +44,7 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
 
 - El linker `aarch64-linux-gnu-gcc` ya está en `.cargo/config.toml` de la raíz del repo. Si copias la plantilla fuera del repo, añade ese `[target.aarch64-unknown-linux-gnu] linker`.
 - `-Wl,--allow-shlib-undefined` es necesario porque el linker cruzado no tiene las dependencias transitivas de la SDL2 de la consola (ALSA, Wayland, etc.); se resuelven en runtime en la R36S.
-- El binario resultante (~464 KB stripped) solo necesita `libSDL2-2.0.so.0`, `libgcc_s`, `libc`, `libm` (y `libasound` transitiva), todas presentes en ROCKNIX.
+- El binario resultante (~530 KB stripped con la escena de estrés 3D) solo necesita `libSDL2-2.0.so.0`, `libgcc_s`, `libc`, `libm` (y `libasound` transitiva), todas presentes en ROCKNIX.
 - Comprobación rápida de tipos: `cargo check --no-default-features --features window` con `SDL2_INCLUDE_PATH` (lo hace CI).
 - **Feature opcional `sdl2-bundled`** (`--features sdl2-bundled`): compila SDL2 desde fuente con `cmake/aarch64-toolchain.cmake`. Requiere un sysroot cruzado con cabeceras de Wayland/xkbcommon/ALSA; sin ellas SDL2 queda sin backend Wayland y el binario falla en la consola con `wayland not available`. No es el camino por defecto.
 
@@ -56,6 +56,7 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
 - Guardado: `$XDG_DATA_HOME/r36s-native-template/save.txt` (en consola `conf/r36s-native-template/save.txt`), formato `clave=valor` idéntico a S1; tmp + rename, tamaño máximo 16 KiB.
 - Log a stdout (`GL_VERSION`, `GL_RENDERER`, `GL_VENDOR`, `MANDO=...`, `SAVE=...`); el lanzador lo redirige a `log.txt`.
 - Probe automático: con `R36S_PROBE_SECS=<2..300>` imprime `FPS=` cada 5 s y `PROBE_OK ... avg_fps=...` al terminar y sale solo (útil para F1/F3 y soak).
+- Escena de calibración F3: `R36S_STRESS=3d` (o `1`) genera un campo de cubos 12×12×12 en un único VBO: **1728 cubos, 20 736 triángulos, 62 208 vértices, 1 draw call**, con `Mat4` de `glam`, depth test 24 bits y rotación 3D. Medido en R36S con `R36S_PROBE_SECS=15`: **59.9 fps medios** (899 frames).
 
 ## Presupuesto S3 (provisional, calibrar en F3)
 
