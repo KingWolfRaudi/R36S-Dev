@@ -40,6 +40,7 @@ Sin `game.pck` el lanzador muestra mensaje y sale sin tocar nada.
 - Guardado atómico: `ConfigFile.save("user://save.tmp")` + `Directory.rename()` a `user://save.cfg`; `XDG_DATA_HOME` apunta a `conf/` del puerto.
 - Audio de demo generado con `AudioStreamSample` (tono 880 Hz, bytes PCM escritos a mano; `PoolByteArray.encode_s16` no existe en 3.6); sin assets externos.
 - Probe automático: con `R36S_PROBE=1` (y opcional `R36S_PROBE_SECS=<2..300>`) escribe `user://probe.txt` con engine, adapter, ventana, FPS y sale solo.
+- Escena de calibración F3: `R36S_STRESS=1` dibuja entidades y partículas con `draw_circle`/`draw_rect` en `_draw()` (ajustables con `R36S_STRESS_ENTITIES` y `R36S_STRESS_PARTICLES`, por defecto 60 y 150). Medido en R36S: 200+500 → 32 fps, 100+250 → 49 fps, **60+150 → 60 fps**. El dibujo inmediato de primitivas es caro en GLES2/GDScript: para más carga usar `Sprite`/`MultiMeshInstance2D`.
 
 ## Presupuesto S2 (provisional, calibrar en F3)
 

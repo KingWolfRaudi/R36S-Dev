@@ -1,8 +1,10 @@
 extends Control
 
-# Plantilla R36S · Stack S2 (Godot 3.6 GLES2 + FRT) — condicional a F1.
+# Plantilla R36S · Stack S2 (Godot 3.6 GLES2 + FRT) — confirmada en F1.
 # 640x480, 60 fps, guardado atómico en user://, input por teclado mapeado con
 # gptokeyb (FRT no usa el joystick nativo). Sin assets externos.
+# Calibración F3: el dibujo inmediato draw_circle/draw_rect aguanta 60 fps con
+# ~60 círculos + 150 partículas; para más carga usar Sprite/MultiMesh.
 
 const WIDTH := 640.0
 const HEIGHT := 480.0
@@ -24,6 +26,11 @@ var probe := false
 var probe_elapsed := 0.0
 var probe_duration := 6.0
 var probe_written := false
+var stress := false
+var stress_entities := []
+var stress_particles := []
+var stress_entity_count := 100
+var stress_particle_count := 250
 
 
 func _ready() -> void:
@@ -34,6 +41,9 @@ func _ready() -> void:
 	beep = AudioStreamPlayer.new()
 	beep.stream = _make_beep()
 	add_child(beep)
+	stress = OS.get_environment("R36S_STRESS") == "1"
+	if stress:
+		_init_stress()
 	probe = OS.get_environment("R36S_PROBE") == "1"
 	if probe:
 		var requested := OS.get_environment("R36S_PROBE_SECS")
@@ -90,6 +100,54 @@ func _persist() -> bool:
 	return true
 
 
+func _init_stress() -> void:
+	var entities_env := OS.get_environment("R36S_STRESS_ENTITIES")
+	if entities_env.is_valid_integer():
+		stress_entity_count = clamp(int(entities_env), 0, 1000)
+	var particles_env := OS.get_environment("R36S_STRESS_PARTICLES")
+	if particles_env.is_valid_integer():
+		stress_particle_count = clamp(int(particles_env), 0, 2000)
+	for i in range(stress_entity_count):
+		stress_entities.append({
+			"x": rand_range(0.0, WIDTH),
+			"y": rand_range(48.0, HEIGHT),
+			"vx": rand_range(-75.0, 75.0),
+			"vy": rand_range(-75.0, 75.0),
+			"r": rand_range(4.0, 10.0),
+			"color": Color(rand_range(0.25, 0.95), rand_range(0.25, 0.95), rand_range(0.25, 0.95), 1.0),
+		})
+	for i in range(stress_particle_count):
+		stress_particles.append({
+			"x": rand_range(0.0, WIDTH),
+			"y": rand_range(0.0, HEIGHT),
+			"vy": rand_range(20.0, 80.0),
+		})
+
+
+func _update_stress(delta: float) -> void:
+	for e in stress_entities:
+		e["x"] = float(e["x"]) + float(e["vx"]) * delta
+		e["y"] = float(e["y"]) + float(e["vy"]) * delta
+		if float(e["x"]) < 0.0 or float(e["x"]) > WIDTH:
+			e["vx"] = -float(e["vx"])
+		if float(e["y"]) < 48.0 or float(e["y"]) > HEIGHT:
+			e["vy"] = -float(e["vy"])
+		e["x"] = clamp(float(e["x"]), 0.0, WIDTH)
+		e["y"] = clamp(float(e["y"]), 48.0, HEIGHT)
+	for p in stress_particles:
+		p["y"] = float(p["y"]) + float(p["vy"]) * delta
+		if float(p["y"]) > HEIGHT:
+			p["y"] = 0.0
+
+
+func _draw_stress() -> void:
+	draw_rect(Rect2(0.0, 0.0, WIDTH, HEIGHT), Color(0.06, 0.07, 0.1, 1.0))
+	for p in stress_particles:
+		draw_rect(Rect2(float(p["x"]), float(p["y"]), 2.0, 2.0), Color(0.55, 0.75, 0.95, 0.9))
+	for e in stress_entities:
+		draw_circle(Vector2(float(e["x"]), float(e["y"])), float(e["r"]), e["color"])
+
+
 func _new_target() -> void:
 	target = Vector2(
 		float(rand_range(TARGET_RADIUS + 24.0, WIDTH - TARGET_RADIUS - 24.0)),
@@ -103,28 +161,31 @@ func _process(delta: float) -> void:
 		get_tree().quit()
 		return
 
-	var dir := Vector2.ZERO
-	if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
-		dir.x -= 1.0
-	if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
-		dir.x += 1.0
-	if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
-		dir.y -= 1.0
-	if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
-		dir.y += 1.0
-	if dir.length() > 1.0:
-		dir = dir.normalized()
+	if stress:
+		_update_stress(delta)
+	else:
+		var dir := Vector2.ZERO
+		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
+			dir.x -= 1.0
+		if Input.is_key_pressed(KEY_RIGHT) or Input.is_key_pressed(KEY_D):
+			dir.x += 1.0
+		if Input.is_key_pressed(KEY_UP) or Input.is_key_pressed(KEY_W):
+			dir.y -= 1.0
+		if Input.is_key_pressed(KEY_DOWN) or Input.is_key_pressed(KEY_S):
+			dir.y += 1.0
+		if dir.length() > 1.0:
+			dir = dir.normalized()
 
-	player.x = clamp(player.x + dir.x * PLAYER_SPEED * delta, PLAYER_RADIUS, WIDTH - PLAYER_RADIUS)
-	player.y = clamp(player.y + dir.y * PLAYER_SPEED * delta, PLAYER_RADIUS + 24.0, HEIGHT - PLAYER_RADIUS)
+		player.x = clamp(player.x + dir.x * PLAYER_SPEED * delta, PLAYER_RADIUS, WIDTH - PLAYER_RADIUS)
+		player.y = clamp(player.y + dir.y * PLAYER_SPEED * delta, PLAYER_RADIUS + 24.0, HEIGHT - PLAYER_RADIUS)
 
-	if player.distance_to(target) <= PLAYER_RADIUS + TARGET_RADIUS:
-		score += 1
-		if score > best:
-			best = score
-			save_dirty = true
-		beep.play()
-		_new_target()
+		if player.distance_to(target) <= PLAYER_RADIUS + TARGET_RADIUS:
+			score += 1
+			if score > best:
+				best = score
+				save_dirty = true
+			beep.play()
+			_new_target()
 
 	save_timer += delta
 	if save_timer >= 2.0:
@@ -164,14 +225,19 @@ func _write_probe() -> void:
 
 
 func _draw() -> void:
-	draw_circle(target, TARGET_RADIUS, Color(0.95, 0.75, 0.25, 1.0))
-	draw_rect(
-		Rect2(player.x - PLAYER_RADIUS, player.y - PLAYER_RADIUS, PLAYER_RADIUS * 2.0, PLAYER_RADIUS * 2.0),
-		Color(0.35, 0.85, 0.95, 1.0)
-	)
+	if stress:
+		_draw_stress()
+	else:
+		draw_circle(target, TARGET_RADIUS, Color(0.95, 0.75, 0.25, 1.0))
+		draw_rect(
+			Rect2(player.x - PLAYER_RADIUS, player.y - PLAYER_RADIUS, PLAYER_RADIUS * 2.0, PLAYER_RADIUS * 2.0),
+			Color(0.35, 0.85, 0.95, 1.0)
+		)
 	var font := get_font("font", "Label")
 	draw_string(font, Vector2(12.0, 24.0), "R36S · S2 GODOT 3.6 GLES2 · 640x480", Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, 44.0), "Puntos: %d   Mejor: %d" % [score, best], Color(1, 1, 1, 1))
+	if stress:
+		draw_string(font, Vector2(12.0, 64.0), "STRESS: %d entidades + %d particulas" % [stress_entities.size(), stress_particles.size()], Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 26.0), "Mueve: cruceta/stick/teclado · Salir: Select (Esc en PC)", Color(0.75, 0.8, 0.9, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 44.0), "FPS: %d" % Engine.get_frames_per_second(), Color(0.75, 0.8, 0.9, 1))
 
