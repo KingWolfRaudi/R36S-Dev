@@ -12,11 +12,11 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 
 **Árbol de decisión**
 
-1. ¿3D en tiempo real o port de motor C/C++? → S3.
+1. ¿3D en tiempo real, acción 2D con muchas entidades activas por frame, o port de motor C/C++? → S3.
 2. ¿3D low-poly por turnos/isométrico simple? → S2.
-3. ¿2D con mucho contenido, UI rica, escenas/animación complejas, mapas grandes? → S2.
-4. ¿2D con HUD/menús simples y alcance acotado? → S1.
-5. Siempre: vertical slice primero; si no cabe en presupuesto tras recortar → escalar con medición.
+3. ¿2D con mucho contenido, UI rica, escenas/animación complejas, mapas grandes y poca lógica activa por frame? → S2.
+4. ¿2D con HUD/menús simples, alcance acotado y entidades activas moderadas (~200 + ~500 partículas validadas en S1)? → S1.
+5. Siempre: vertical slice primero; si no cabe en presupuesto (incluido el térmico de 60 min ≤80 °C) tras recortar → escalar con medición.
 
 **Vetos**: Godot 4.x, Godot C#/Mono, LÖVE 12 (no liberado), Unity/Unreal/GameMaker, Electron/WebGL, box86/64, Vulkan-only, OpenGL de escritorio, overclock por defecto. Si el juego encaja en un motor de contenido ya presente (OpenBOR, Solarus, GZDoom, ScummVM), usar ese motor.
 
@@ -49,7 +49,7 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 ### S2 — Godot 3.6 GLES2 + FRT (condicional)
 
 - **Stack**: Godot 3.6 GLES2 + GDScript tipado (sin C#; sin GDExtension salvo `.so` aarch64); runtime `frt_3.6` (fallback `frt_3.5.2`/Godot 3.5.3); input por teclado con `r36s.gptk` + gptokeyb; `FRT_NO_EXIT_SHORTCUTS`; export `.pck`.
-- **Alcance**: 2D con muchos sistemas/escenas/mapas/diálogos; 3D low-poly por turnos/isométrico sencillo; no acción 3D en tiempo real.
+- **Alcance**: 2D con muchos sistemas/escenas/mapas/diálogos y **poca lógica activa por frame**; 3D low-poly por turnos/isométrico sencillo; no acción 3D en tiempo real ni acción 2D con muchas entidades activas por frame (→ S3).
 - **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); CPU ≤2.0 núcleos; arranque ≤8 s; VRAM ≤96 MB; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso.
 - **Condición**: F1 debe validar `frt_3.6` en la unidad. Si falla: fijar `frt_3.5.2` o descartar S2.
 - **Plantilla**: `templates/godot3-game/` — proyecto GLES2 640×480, `Main.tscn`, `main.gd` con save atómico, `r36s.gptk`, lanzador FRT.
@@ -147,4 +147,4 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
   - Consumo en descarga: reposo ~0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.78 A (presupuesto ≤1.2 A). Salud de batería 99.4 %.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
-- **F3 (calibración)**: ⏳ cierre documental pendiente — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 80 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera y acción 2D densa derivada a S3. Versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.
+- **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 80 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C, validar cada juego con soak ≤80 °C) y acción 2D densa derivada a S3. Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.

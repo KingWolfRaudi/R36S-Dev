@@ -1,7 +1,7 @@
 # F3 — Calibración de presupuestos y soak de 60 min por stack
 
 - **Fecha**: 2026-12-21 (11:30 → 13:55, hora consola).
-- **Estado**: ⏳ **Casi cerrado**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado** (techo SoC ≤80 °C); S2 rechazado térmicamente también con MultiMesh (20+50 ya llega a 83.5 °C con cargador). Conclusión F3 para S2: reservarlo a UI/contenido/turnos con poca lógica por frame o escalar acción 2D a S3. Versiones congeladas abajo; presupuestos definitivos de S2 pendientes de decisión de alcance.
+- **Estado**: ✅ **Cerrado (2026-12-21)**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado** (techo SoC ≤80 °C); S2 rechazado térmicamente también con MultiMesh (20+50 ya llega a 83.5 °C con cargador). Decisión aceptada: **S2 restringido a UI/contenido/turnos con poca lógica por frame** (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C; validar cada juego con soak ≤80 °C); acción 2D densa → S3. Versiones/SHAs congelados abajo.
 - **Escenas**: modos `R36S_STRESS` en las tres plantillas (S1 `src/stress.lua`, S2 `main.gd`, S3 `main.rs`). Datos en `docs/scorecards/f3-data/`.
 
 ## Presupuesto térmico revisado (decisión F3)
@@ -85,4 +85,5 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 - [x] S2 `_draw()` inmediato (60+150, 30+75) y MultiMesh (60+150, 20+50) → ❌ rechazados térmicamente con cargador; alcance S2 restringido a UI/contenido/lógica ligera; acción 2D densa → S3.
 - [x] `soak_summary.py` con techo revisado (80 °C) y tests (8/8).
 - [x] Versiones/SHAs congelados (tabla de arriba).
-- [ ] Presupuestos definitivos de S2 en ADR/guía según la restricción de alcance (cierre documental).
+- [x] Presupuestos definitivos de S2 en ADR/guía según la restricción de alcance (decisión aceptada 2026-12-21).
+- **F3 cerrado**. Mejoras opcionales no bloqueantes: medir S3 con más draw calls; soak S2 ligero en descarga si se quisiera subir su techo.

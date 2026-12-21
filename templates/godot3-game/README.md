@@ -1,6 +1,6 @@
 # Plantilla S2 — Godot 3.6 GLES2 + FRT (2D con mucho contenido / 3D low-poly)
 
-**Estado: confirmada en F1 (2026-12-21) con `frt_3.6`.** `frt_3.5.2` (Godot 3.5.3) queda como fallback documentado. No usar Godot 4 en R36S.
+**Estado: confirmada en F1 (2026-12-21) con `frt_3.6`; alcance restringido en F3.** `frt_3.5.2` (Godot 3.5.3) queda como fallback documentado. No usar Godot 4 en R36S. **Solo UI/contenido/turnos/lógica ligera**: la acción 2D con muchas entidades activas por frame en GDScript supera el techo térmico de 80 °C (ver F3); para eso usar S3.
 
 Validado en consola: `Godot Engine v3.6.stable.frt`, `OpenGL ES 2.0 Renderer: Mali-G31`, 640×480, 60 fps, save en `conf/`, soak 30 s: 0.41 núcleos, 144 MB RSS, 65.8 °C máx. Pendiente: pulsación física del mando/teclado mapeado y assets importados.
 

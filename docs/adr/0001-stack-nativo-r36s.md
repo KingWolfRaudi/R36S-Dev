@@ -1,7 +1,7 @@
 # ADR 0001 — Stack fijo de desarrollo de juegos nativos para R36S
 
 - **Fecha**: 2026-12-21
-- **Estado**: Aceptado. S2 confirmado en F1 con `frt_3.6` (fallback `frt_3.5.2` documentado). F3 casi cerrado (2026-12-21): techo térmico revisado a SoC ≤80 °C en soak de 60 min; S1 y S3 cumplen con sus escenas de estrés; S2 rechazado con primitivas inmediatas (pendiente escena de sprites/MultiMesh). Ver `docs/scorecards/f3-calibration.md`.
+- **Estado**: Aceptado y **F3 cerrado** (2026-12-21). S2 confirmado en F1 con `frt_3.6` (fallback `frt_3.5.2` documentado). Techo térmico revisado a SoC ≤80 °C en soak de 60 min; S1 y S3 cumplen con sus escenas de estrés; **S2 restringido a UI/contenido/turnos/lógica ligera** (acción 2D densa → S3), decisión aceptada tras rechazar `_draw()` inmediato y MultiMesh con lógica GDScript pesada. Ver `docs/scorecards/f3-calibration.md`.
 - **Alcance**: R36S original (panel4), ROCKNIX 20261201, aarch64. Clones fuera de alcance.
 - **Relacionados**: `HARDWARE.md`, `docs/scorecards/d1-rocknix-r36s.md`, `docs/guides/native-game-stacks.md`, `templates/`, `scripts/r36s-soak.sh`.
 
@@ -26,7 +26,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 ### S2 — Godot 3.6 GLES2 + FRT (2D con contenido / 3D low-poly no exigente) — condicional
 
 - **Stack**: Godot 3.6 GLES2, GDScript tipado (sin C#, sin GDExtension salvo `.so` aarch64); runtime `frt_3.6` (fallback validado `frt_3.5.2`/Godot 3.5.3); input por teclado con `r36s.gptk` (gptokeyb); `FRT_NO_EXIT_SHORTCUTS`.
-- **Alcance**: 2D con mucho contenido/UI/escenas/mapas; 3D low-poly por turnos o isométrico sencillo. No acción 3D en tiempo real.
+- **Alcance**: 2D con mucho contenido/UI/escenas/mapas con **poca lógica activa por frame**; 3D low-poly por turnos o isométrico sencillo. No acción 3D en tiempo real ni acción 2D con muchas entidades activas por frame (→ S3).
 - **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); **CPU sostenida ≤0.6 núcleos** (revisado en F3); arranque ≤8 s; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; SoC ≤80 °C en soak de 60 min.
 - **Restricción F3 (alcance)**: ni `_draw()` inmediato (60+150 → 85 °C en <5 min; 30+75 → 83.8 °C en 90 s) ni `MultiMeshInstance2D` con lógica GDScript por entidad/frame (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) son sostenibles. El coste es de lógica GDScript, no de dibujo. **S2 queda para UI/contenido/turnos/lógica ligera**; acción 2D con muchas entidades activas por frame → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego S2 debe pasar su soak de 60 min ≤80 °C.
 - **Condición**: confirmada en F1 (2026-12-21): `frt_3.6` arranca, renderiza GLES2 a 60 fps y sale limpio en la unidad; `frt_3.5.2` queda como fallback documentado. Resultados en `docs/scorecards/f1-stack-probe.md`.
@@ -89,7 +89,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 - **F3 (2026-12-21, casi cerrado)**: el objetivo inicial 70/75 °C resultó irreal en carga sostenida; techo revisado SoC ≤80 °C. S1 (200+500): soak 60 min, CPU 0.39 núcleos, RSS 70 MB, SoC avg 74.3 / máx 77.3 °C ✅. S3 (20 736 triángulos): soak 60 min, CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅. S2 con `_draw()` inmediato: 60+150 → 85 °C en <5 min y apagado por baja tensión de batería; 30+75 → 83.8 °C en 90 s; ❌ usar sprites/MultiMesh. `soak_summary.py` actualizado a 80 °C.
 - **F3 S2 (2026-12-21)**: `MultiMeshInstance2D` 60+150 → 60 fps pero CPU 0.88 núcleos y SoC 85.4 °C en 30 s; 20+50 → CPU 0.58 y SoC 83.5 °C en 70 s desde 64.6 °C (con cargador). Rechazados; alcance S2 restringido a UI/contenido/turnos con poca lógica por frame y acción 2D densa derivada a S3. No hay soak S2 de 60 min conforme; el presupuesto definitivo de S2 es el de escena mínima (0.41 núcleos / 144 MB / 65.8 °C en 30 s) con validación por juego.
 - **Versiones congeladas F3**: LÖVE 11.5, Godot 3.6.stable, `frt_3.6.squashfs` (`0907fdda…`), SDL2 2.32.10, sdl2 0.39/glow 0.18/glam 0.34; detalle y SHAs en `docs/scorecards/f3-calibration.md`.
-- **Pendiente (F3)**: cierre documental de presupuestos definitivos de S2; medir escena S3 con más draw calls; opcional soak S2 ligero en descarga (sin cargador) si se quiere un techo S2 más alto.
+- **Cierre F3 (2026-12-21)**: presupuesto definitivo S2 aceptado = escena mínima como referencia (CPU sostenida ≤0.41–0.5 núcleos, RSS ≤256 MB, validar cada juego con soak ≤80 °C); alcance restringido aceptado. Quedan como mejoras opcionales, no bloqueantes: medir S3 con más draw calls y probar un soak S2 ligero en descarga si se quisiera subir su techo.
 - **Revisión**: al cerrar F3, y si ROCKNIX cambia de kernel/driver o aparece Godot 4 con soporte ligero real en RK3326.
 
 ## Presupuestos: naturaleza de los números
