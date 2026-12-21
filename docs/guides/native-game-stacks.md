@@ -72,7 +72,12 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 
 ## 4. Presupuestos y telemetría
 
-Límites iniciales, no medidos aún en la unidad; se calibran en F3. Los datos verificados hoy están en `HARDWARE.md`.
+Límites operativos. Los presupuestos por stack se están calibrando en F3 (`docs/scorecards/f3-calibration.md`); los datos de hardware verificados están en `HARDWARE.md`.
+
+**Calibración F3 (probes de 15 s en consola)**:
+- **S1 LÖVE**: 200 entidades + 500 partículas → 60 fps. Presupuesto 2D inicial confirmado.
+- **S2 Godot 3.6 + FRT**: `_draw()` inmediato con `draw_circle`/`draw_rect` → 200+500 = 32 fps, 100+250 = 49 fps, **60+150 = 60 fps**. Para más entidades usar `Sprite`/`MultiMeshInstance2D`; el límite de 60 círculos + 150 partículas aplica solo a primitivas inmediatas.
+- **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps. Binario ~530 KB stripped. Pendiente probar más draw calls (presupuesto de ≤150 draw calls sin medir aún).
 
 | Métrica | Objetivo | Límite duro |
 |---|---|---|
@@ -141,4 +146,4 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
   - Consumo en descarga: reposo ~0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.78 A (presupuesto ≤1.2 A). Salud de batería 99.4 %.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
-- **F3 (calibración)**: pendiente; requiere soak de 60 min por stack y escenas de calibración 3D/2D densa para fijar presupuestos definitivos.
+- **F3 (calibración)**: ⏳ en curso — probes cortos hechos (ver arriba); cadena de soak de 60 min por stack lanzada en la consola (S1 → S2 → S3) con parada de seguridad por batería. Resultados en `docs/scorecards/f3-calibration.md`.
