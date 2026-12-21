@@ -3,8 +3,10 @@ extends Control
 # Plantilla R36S · Stack S2 (Godot 3.6 GLES2 + FRT) — confirmada en F1.
 # 640x480, 60 fps, guardado atómico en user://, input por teclado mapeado con
 # gptokeyb (FRT no usa el joystick nativo). Sin assets externos.
-# Calibración F3: el dibujo inmediato draw_circle/draw_rect aguanta 60 fps con
-# ~60 círculos + 150 partículas; para más carga usar Sprite/MultiMesh.
+# Calibración F3: R36S_STRESS=1 usa MultiMeshInstance2D (60 entidades + 150
+# partículas por defecto; barrido: 80+200 y 100+250 ~59 fps, 120+300 49 fps,
+# 200+500 39 fps). R36S_STRESS_MODE=draw usa dibujo inmediato en _draw() con los
+# mismos 60+150 por defecto (no sostenible térmicamente: 85 °C en <5 min).
 
 const WIDTH := 640.0
 const HEIGHT := 480.0
@@ -27,10 +29,13 @@ var probe_elapsed := 0.0
 var probe_duration := 6.0
 var probe_written := false
 var stress := false
+var stress_mode := "multimesh"
 var stress_entities := []
 var stress_particles := []
-var stress_entity_count := 100
-var stress_particle_count := 250
+var stress_entity_count := 60
+var stress_particle_count := 150
+var stress_entities_mi: MultiMeshInstance2D
+var stress_particles_mi: MultiMeshInstance2D
 
 
 func _ready() -> void:
@@ -43,7 +48,14 @@ func _ready() -> void:
 	add_child(beep)
 	stress = OS.get_environment("R36S_STRESS") == "1"
 	if stress:
-		_init_stress()
+		if OS.get_environment("R36S_STRESS_MODE") == "draw":
+			stress_mode = "draw"
+			stress_entity_count = 60
+			stress_particle_count = 150
+			_init_stress()
+		else:
+			stress_mode = "multimesh"
+			_init_stress_multimesh()
 	probe = OS.get_environment("R36S_PROBE") == "1"
 	if probe:
 		var requested := OS.get_environment("R36S_PROBE_SECS")
@@ -124,6 +136,97 @@ func _init_stress() -> void:
 		})
 
 
+func _init_stress_multimesh() -> void:
+	var entities_env := OS.get_environment("R36S_STRESS_ENTITIES")
+	if entities_env.is_valid_integer():
+		stress_entity_count = clamp(int(entities_env), 0, 1000)
+	var particles_env := OS.get_environment("R36S_STRESS_PARTICLES")
+	if particles_env.is_valid_integer():
+		stress_particle_count = clamp(int(particles_env), 0, 2000)
+
+	var image := Image.new()
+	image.create(8, 8, false, Image.FORMAT_RGBA8)
+	image.fill(Color(1, 1, 1, 1))
+	var texture := ImageTexture.new()
+	texture.create_from_image(image, 0)
+
+	var entity_quad := QuadMesh.new()
+	entity_quad.size = Vector2(1.0, 1.0)
+	var entity_mm := MultiMesh.new()
+	entity_mm.transform_format = MultiMesh.TRANSFORM_2D
+	entity_mm.use_colors = true
+	entity_mm.color_format = MultiMesh.COLOR_FLOAT
+	entity_mm.mesh = entity_quad
+	entity_mm.instance_count = stress_entity_count
+	entity_mm.visible_instance_count = stress_entity_count
+
+	for i in range(stress_entity_count):
+		var radius := rand_range(4.0, 10.0)
+		var color := Color(rand_range(0.25, 0.95), rand_range(0.25, 0.95), rand_range(0.25, 0.95), 1.0)
+		var entity := {
+			"x": rand_range(0.0, WIDTH),
+			"y": rand_range(48.0, HEIGHT),
+			"vx": rand_range(-75.0, 75.0),
+			"vy": rand_range(-75.0, 75.0),
+			"scale": radius * 2.0 / 8.0,
+		}
+		stress_entities.append(entity)
+		entity_mm.set_instance_color(i, color)
+		entity_mm.set_instance_transform_2d(i, Transform2D(Vector2(float(entity["scale"]), 0.0), Vector2(0.0, float(entity["scale"])), Vector2(float(entity["x"]), float(entity["y"]))))
+	stress_entities_mi = MultiMeshInstance2D.new()
+	stress_entities_mi.multimesh = entity_mm
+	stress_entities_mi.texture = texture
+	add_child(stress_entities_mi)
+
+	var particle_quad := QuadMesh.new()
+	particle_quad.size = Vector2(3.0, 3.0)
+	var particle_mm := MultiMesh.new()
+	particle_mm.transform_format = MultiMesh.TRANSFORM_2D
+	particle_mm.use_colors = true
+	particle_mm.color_format = MultiMesh.COLOR_FLOAT
+	particle_mm.mesh = particle_quad
+	particle_mm.instance_count = stress_particle_count
+	particle_mm.visible_instance_count = stress_particle_count
+
+	for i in range(stress_particle_count):
+		var particle := {
+			"x": rand_range(0.0, WIDTH),
+			"y": rand_range(0.0, HEIGHT),
+			"vy": rand_range(20.0, 80.0),
+		}
+		stress_particles.append(particle)
+		particle_mm.set_instance_color(i, Color(0.55, 0.75, 0.95, 0.9))
+		particle_mm.set_instance_transform_2d(i, Transform2D(Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(float(particle["x"]), float(particle["y"]))))
+	stress_particles_mi = MultiMeshInstance2D.new()
+	stress_particles_mi.multimesh = particle_mm
+	stress_particles_mi.texture = texture
+	add_child(stress_particles_mi)
+
+
+func _update_stress_multimesh(delta: float) -> void:
+	var entity_mm := stress_entities_mi.multimesh
+	for i in range(stress_entities.size()):
+		var e = stress_entities[i]
+		e["x"] = float(e["x"]) + float(e["vx"]) * delta
+		e["y"] = float(e["y"]) + float(e["vy"]) * delta
+		if float(e["x"]) < 0.0 or float(e["x"]) > WIDTH:
+			e["vx"] = -float(e["vx"])
+		if float(e["y"]) < 48.0 or float(e["y"]) > HEIGHT:
+			e["vy"] = -float(e["vy"])
+		e["x"] = clamp(float(e["x"]), 0.0, WIDTH)
+		e["y"] = clamp(float(e["y"]), 48.0, HEIGHT)
+		var s := float(e["scale"])
+		entity_mm.set_instance_transform_2d(i, Transform2D(Vector2(s, 0.0), Vector2(0.0, s), Vector2(float(e["x"]), float(e["y"]))))
+
+	var particle_mm := stress_particles_mi.multimesh
+	for i in range(stress_particles.size()):
+		var p = stress_particles[i]
+		p["y"] = float(p["y"]) + float(p["vy"]) * delta
+		if float(p["y"]) > HEIGHT:
+			p["y"] = 0.0
+		particle_mm.set_instance_transform_2d(i, Transform2D(Vector2(1.0, 0.0), Vector2(0.0, 1.0), Vector2(float(p["x"]), float(p["y"]))))
+
+
 func _update_stress(delta: float) -> void:
 	for e in stress_entities:
 		e["x"] = float(e["x"]) + float(e["vx"]) * delta
@@ -162,7 +265,10 @@ func _process(delta: float) -> void:
 		return
 
 	if stress:
-		_update_stress(delta)
+		if stress_mode == "multimesh":
+			_update_stress_multimesh(delta)
+		else:
+			_update_stress(delta)
 	else:
 		var dir := Vector2.ZERO
 		if Input.is_key_pressed(KEY_LEFT) or Input.is_key_pressed(KEY_A):
@@ -225,9 +331,9 @@ func _write_probe() -> void:
 
 
 func _draw() -> void:
-	if stress:
+	if stress and stress_mode == "draw":
 		_draw_stress()
-	else:
+	elif not stress:
 		draw_circle(target, TARGET_RADIUS, Color(0.95, 0.75, 0.25, 1.0))
 		draw_rect(
 			Rect2(player.x - PLAYER_RADIUS, player.y - PLAYER_RADIUS, PLAYER_RADIUS * 2.0, PLAYER_RADIUS * 2.0),
@@ -237,7 +343,7 @@ func _draw() -> void:
 	draw_string(font, Vector2(12.0, 24.0), "R36S · S2 GODOT 3.6 GLES2 · 640x480", Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, 44.0), "Puntos: %d   Mejor: %d" % [score, best], Color(1, 1, 1, 1))
 	if stress:
-		draw_string(font, Vector2(12.0, 64.0), "STRESS: %d entidades + %d particulas" % [stress_entities.size(), stress_particles.size()], Color(1, 1, 1, 1))
+		draw_string(font, Vector2(12.0, 64.0), "STRESS[%s]: %d entidades + %d particulas" % [stress_mode, stress_entities.size(), stress_particles.size()], Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 26.0), "Mueve: cruceta/stick/teclado · Salir: Select (Esc en PC)", Color(0.75, 0.8, 0.9, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 44.0), "FPS: %d" % Engine.get_frames_per_second(), Color(0.75, 0.8, 0.9, 1))
 
