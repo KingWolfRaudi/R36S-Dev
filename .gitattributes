@@ -5,6 +5,7 @@
 .gitignore text eol=lf
 *.sh text eol=lf
 *.gptk text eol=lf
+*.cfg text eol=lf
 *.lua text eol=lf
 *.gd text eol=lf
 *.godot text eol=lf
