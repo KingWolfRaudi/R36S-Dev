@@ -1,0 +1,62 @@
+name: Templates CI
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "templates/**"
+      - "scripts/**"
+      - ".github/workflows/templates.yml"
+  pull_request:
+    paths:
+      - "templates/**"
+      - "scripts/**"
+      - ".github/workflows/templates.yml"
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Unit tests (telemetría)
+        run: python -m unittest discover -s scripts/tests -v
+      - name: Validate templates
+        run: python scripts/validate_templates.py
+      - name: Syntax check soak script
+        run: sh -n scripts/r36s-soak.sh
+
+  love-tests:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends lua5.4
+      - name: Lua pure-logic tests (S1)
+        working-directory: templates/love-game
+        run: lua5.4 tests/test_util.lua
+
+  native-rust:
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: templates/native-rust
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install cross linker
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends gcc-aarch64-linux-gnu
+      - name: Add aarch64 target
+        run: rustup target add aarch64-unknown-linux-gnu
+      - name: Pure-logic tests (no SDL2)
+        run: cargo test --lib --no-default-features --locked
+      - name: Fetch crates (cabeceras SDL2 de sdl2-sys)
+        run: cargo fetch --locked
+      - name: Type-check aarch64 (SDL2 dinámico, sin enlazar)
+        run: |
+          SDL2_INC=$(echo "$HOME"/.cargo/registry/src/*/sdl2-sys-*/SDL/include | awk '{print $1}')
+          SDL2_INCLUDE_PATH="$SDL2_INC" \
+            cargo check --locked --target aarch64-unknown-linux-gnu --no-default-features --features window
