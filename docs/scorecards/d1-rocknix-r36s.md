@@ -130,7 +130,10 @@ Acceso: SSH `root@192.168.10.15` (puerto OTG con hub USB + Ethernet QinHeng 10/1
 - [x] Moonlight contra Sunshine: sesión 640×480@60, CPU/RSS/temp medidos
 - [x] ViGEmBus 1.22.0 instalado vía `winget --id ViGEm.ViGEmBus` + mando virtual Xbox 360 creado (`USB\VID_045E&PID_028E\01`, Sunshine: `Gamepad 0 will be Xbox 360 controller (default)`)
 - [x] Audio de Moonlight en consola y salida con combo confirmados por el usuario (lanzado desde ES; por SSH con ES encima → pantalla oscura/sin audio)
-- [ ] WiFi dongle
-- [ ] Emuladores (FPS/muestras) y PortMaster
-- [ ] Suspender/sleep y carga en puerto USB-C de carga
+- [x] **PortMaster** probado por el usuario: funciona sin problemas
+- [x] **Emulación PS1 y PSP** probada por el usuario: funcionan sin problemas (sin FPS/telemetría registrados aún)
+- [x] **Carga por puerto USB-C de carga** probada por el usuario: funciona
+- [ ] WiFi dongle (no conectado; se usa hub USB Ethernet en OTG)
+- [ ] Suspender/sleep (consumo y wake)
+- [ ] Métricas de FPS/temperatura en sesión de emulación (opcional, para scorecard)
 - [ ] Prueba completa ArcherOS (requiere backup/restore de la SD única)
