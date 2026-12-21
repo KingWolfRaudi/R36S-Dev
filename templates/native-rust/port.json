@@ -1,0 +1,28 @@
+{
+  "version": 2,
+  "name": "r36snativetemplate.zip",
+  "items": [
+    "R36S Native Template.sh",
+    "r36snativetemplate"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "R36S Native Template",
+    "porter": [
+      "R36S-Dev"
+    ],
+    "desc": "Plantilla nativa para R36S (stack S3): Rust + SDL2 + OpenGL ES 3.2, 640x480, guardado atómico, GameController SDL y salida Fn+Start.",
+    "inst": "Listo para ejecutar (el binario aarch64 se compila desde la plantilla, ver README).",
+    "genres": [
+      "template"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}
