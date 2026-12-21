@@ -64,9 +64,17 @@ class SoakSummaryTests(unittest.TestCase):
         path = self._write([row(0), row(5), row(10)])
         self.assertEqual(run_main([str(path)]), 0)
 
-    def test_temperatura_alarma(self) -> None:
-        path = self._write([row(0, soc="60.0"), row(5, soc="76.5")])
+    def test_techo_termico_f3(self) -> None:
+        # Techo operativo F3: max 80 C (alarma >80 C).
+        path = self._write([row(0, soc="60.0"), row(5, soc="80.5")])
         self.assertEqual(run_main([str(path)]), 1)
+        path = self._write([row(0, soc="60.0"), row(5, soc="79.9")])
+        self.assertEqual(run_main([str(path)]), 0)
+
+    def test_umbrales_personalizables(self) -> None:
+        path = self._write([row(0, soc="71.0")])
+        self.assertEqual(run_main([str(path), "--max-temp", "70", "--alarm-temp", "75"]), 1)
+        self.assertEqual(run_main([str(path), "--max-temp", "80", "--alarm-temp", "80"]), 0)
 
     def test_rss_cpu_y_corriente(self) -> None:
         rows = [row(i, cpu_pct="300", rss_kb=str(300 * 1024), current="1.500") for i in range(0, 20, 5)]
