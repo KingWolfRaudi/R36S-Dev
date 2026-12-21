@@ -1,0 +1,47 @@
+# Capa de personalización de ROCKNIX (fork `KingWolfRaudi/RocknixR36S`)
+
+Objetivo: hornear en la imagen propia lo que hoy aplicamos a mano en la SD, sin romper
+emulación/PortMaster/Moonlight.
+
+## Cambios preparados (aplicar con `apply-customizations.sh`)
+
+1. **zram por defecto (512 MB, lz4)**
+   - `projects/ROCKNIX/devices/RK3326/options`: `ZRAM_SWAP_SIZE="0"` → `"512"`.
+   - El build genera `/etc/swap.conf` con `ZRAM_SIZE="512"` y `ZRAM_ALGO="lz4"` (ya estaba lz4)
+     vía `projects/ROCKNIX/packages/sysutils/util-linux/package.mk`; `rocknix-memory-manager.service`
+     lo aplica al arrancar. Equivale a lo probado on-device con `rocknix-memory-manager --zram-size 512 --zram-algo lz4`.
+2. **Overlay de panel R36S (r36s-panel4) horneado**
+   - Se copia `assets/overlays/r36s-panel4/mipi-panel.dtbo` a
+     `projects/ROCKNIX/devices/RK3326/filesystem/usr/share/bootloader/overlays/mipi-panel.dtbo`.
+   - `scripts/image` copia `devices/RK3326/filesystem/*` al rootfs; el `bootloader/update.sh` de RK3326
+     copia `$SYSTEM_ROOT/usr/share/bootloader/overlays/*` → `/flash/overlays/` (verificado en el árbol
+     de fuentes); `extlinux.conf` de RK3326 ya declara `FDTOVERLAYS /overlays/mipi-panel.dtbo`.
+   - Nota: al ser una imagen enfocada a R36S, el overlay va para todo RK3326; no afecta a esta unidad.
+3. **Binario `r36s-pad-agent` preinstalado (opcional)**
+   - Si se pasa la ruta del binario aarch64 a `apply-customizations.sh`, se copia a
+     `projects/ROCKNIX/devices/RK3326/filesystem/usr/bin/r36s-pad-agent` (dentro del squashfs RO).
+   - No se habilita servicio por defecto (modo dedicado entraría en conflicto con ES).
+     Para usarlo: `/usr/bin/r36s-pad-agent --host <IP>` o crear unidad apuntando a `/usr/bin/...`.
+4. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
+   PortMaster, RetroArch, ES, red. `ZRAM_COMPRESSION_ALGO="lz4"` ya estaba.
+
+## Uso
+
+```bash
+# desde la raíz de R36S-Dev, sobre un clone de tu fork en rama next
+distro/rocknix/apply-customizations.sh /ruta/a/RocknixR36S [ruta/al/r36s-pad-agent-aarch64]
+cd /ruta/a/RocknixR36S && git diff && git status
+```
+
+El script es idempotente (sed + cp). Revisar el diff, commitear y push al fork; luego
+`Actions → Build → Run workflow` marcando `RK3326`.
+
+## Pendiente / ideas siguientes
+
+- Añadir `CONFIG_USB_CONFIGFS_F_HID=y` al kernel (para HID gadget, F3) en un segundo paso.
+- OPP/OC CPU (1416/1512), GPU (600/650), RAM (786 MHz) — patch de DTB/OPP inspirado en aArkOS
+  (con validación y rollback); no incluir sin medir temperaturas/estabilidad.
+- Valorar quitar/opcional `tailscaled`/`smbd` por defecto (~50 MB RSS en reposo).
+- Empaquetar `r36s-pad-recv` Windows y `r36s-pad-agent` como artifacts/releases del repo.
+- **Push pendiente**: la credencial de git del PC es de `Hugin-Devs`; para subir commits a
+  `KingWolfRaudi/*` hay que autenticar esa cuenta (PAT) o cambiar credencial.
