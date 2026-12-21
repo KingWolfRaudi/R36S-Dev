@@ -1,0 +1,20 @@
+[Unit]
+Description=R36S pad agent (stream r36s_Gamepad to host over UDP)
+After=multi-user.target
+# Dedicated mode: this unit grabs the gamepad exclusively, so do not enable it
+# together with EmulationStation unless you want the console to boot as a pad.
+
+[Service]
+Type=simple
+Environment=R36S_HOST=192.168.10.1
+Environment=R36S_PORT=47999
+Environment=R36S_RATE=125
+# Override host/port/rate in /storage/.config/r36s-pad-agent.conf if needed:
+#   R36S_HOST=192.168.10.1
+EnvironmentFile=-/storage/.config/r36s-pad-agent.conf
+ExecStart=/storage/.local/bin/r36s-pad-agent --host ${R36S_HOST} --port ${R36S_PORT} --rate ${R36S_RATE}
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

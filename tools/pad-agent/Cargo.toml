@@ -1,0 +1,18 @@
+[package]
+name = "r36s-pad-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "R36S daemon: reads the r36s_Gamepad evdev device and streams pad state over UDP"
+
+[[bin]]
+name = "r36s-pad-agent"
+path = "src/main.rs"
+
+[dependencies]
+r36s-input = { path = "../../crates/r36s-input" }
+r36s-transport = { path = "../../crates/r36s-transport" }
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+ctrlc.workspace = true

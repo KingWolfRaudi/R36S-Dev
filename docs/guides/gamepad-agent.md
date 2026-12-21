@@ -1,0 +1,124 @@
+# r36s-pad-agent + r36s-pad-recv — consola R36S como gamepad por red (UDP)
+
+Estado: **MVP implementado y probado en loopback/consola + ViGEm local**. Pendiente prueba
+física de botones/ejes por el usuario y permitir firewall de Windows para el receiver.
+
+## Componentes
+
+```
+crates/r36s-input/       evdev -> PadState (keymap R36S->Xbox 360, calibración ejes, combo Fn+Start)
+crates/r36s-transport/   protocolo UDP binario v1 (32 bytes, CRC16/CCITT-FALSE)
+tools/pad-agent/         daemon R36S (aarch64): lee /dev/input/eventN, EVIOCGRAB, envia 125 Hz
+host/pad-recv/           receiver (Windows: ViGEmBus -> Xbox 360 virtual; --print en cualquier SO)
+packaging/systemd/       r36s-pad-agent.service (NO habilitar junto a ES; modo dedicado)
+```
+
+## Protocolo v1 (32 bytes, little-endian)
+
+| offset | size | campo |
+|---|---|---|
+| 0 | 4 | magic `R36P` |
+| 4 | 1 | versión = 1 |
+| 5 | 1 | tipo = 1 (state) |
+| 6 | 2 | `seq` u16 (wrap) |
+| 8 | 4 | `timestamp_ms` u32 (ms desde arranque del agente) |
+| 12 | 2 | botones u16 (layout Xbox 360 / ViGEm `XButtons`) |
+| 14 | 1 | trigger izquierdo 0..255 (L2 digital) |
+| 15 | 1 | trigger derecho 0..255 (R2 digital) |
+| 16..24 | 8 | `lx, ly, rx, ry` i16 |
+| 24 | 1 | batería % (0..100, 255 = ?) |
+| 25 | 1 | flags (bit0 = EVIOCGRAB activo) |
+| 26 | 2 | reservado 0 |
+| 28 | 2 | CRC16/CCITT-FALSE de bytes 0..28 |
+| 30 | 2 | reservado 0 |
+
+Puerto UDP por defecto: **47999**. Cola de salida 0; el receiver descarta paquetes inválidos
+(magic/versión/tipo/longitud/CRC/reservados) y aplica **watchdog 1000 ms** → estado neutro
+(los botones nunca se quedan pegados si se cae el enlace).
+
+## Keymap (físico R36S → Xbox 360)
+
+| R36S (label) | código evdev | botón Xbox / ViGEm |
+|---|---|---|
+| A | 305 BTN_EAST | A (0x1000) |
+| B | 304 BTN_SOUTH | B (0x2000) |
+| X | 307 BTN_NORTH | X (0x4000) |
+| Y | 308 BTN_WEST | Y (0x8000) |
+| L1 / R1 | 310 / 311 | LB / RB |
+| L2 / R2 | 312 / 313 | LT / RT (digital 0/255) |
+| Select / Start | 314 / 315 | Back / Start |
+| L3 / R3 | 317 / 318 | LThumb / RThumb |
+| D-pad | 544..547 | D-pad |
+| Fn | 316 BTN_MODE | **hotkey** (no se reenvía); Fn+Start = salir |
+
+Ejes: ABS_X/Y/RX/RY (0..3), nominal ±1800. `AxisConfig` por defecto: deadzone 64,
+raw_max 1800, invert_y/invert_ry=true (evdev Y abajo-positivo → XInput arriba-positivo),
+rescalado tras deadzone. Flags CLI: `--deadzone`, `--raw-max`, `--no-invert-y`.
+
+## Compilar (WSL Ubuntu)
+
+Requisitos: `rustup` (stable), `gcc-aarch64-linux-gnu`, `gcc-mingw-w64-x86-64`, targets
+`aarch64-unknown-linux-gnu` y `x86_64-pc-windows-gnu` (ya configurados en `.cargo/config.toml`).
+
+```bash
+cargo test --workspace
+cargo build --release --target aarch64-unknown-linux-gnu --bin r36s-pad-agent
+cargo build --release --target aarch64-unknown-linux-gnu --bin r36s-pad-recv   # print mode para la consola
+cargo build --release --target x86_64-pc-windows-gnu   --bin r36s-pad-recv    # Windows + ViGEm
+```
+
+Tamaños: agente 660 KB; receiver Windows 558 KB; receiver aarch64 595 KB (todos stripped).
+
+## Uso
+
+### Host Windows (receiver)
+```powershell
+# crea el mando virtual Xbox 360 via ViGEmBus y lo actualiza con los paquetes UDP
+.\r36s-pad-recv.exe                 # escucha 0.0.0.0:47999
+# solo diagnostico (sin mando virtual):
+.\r36s-pad-recv.exe --print
+# salida limpia tras N segundos:
+.\r36s-pad-recv.exe --duration 30
+```
+Firewall: Windows Defender (perfil Público) **bloquea UDP 47999 entrante** hasta permitir
+`r36s-pad-recv.exe` (aparece aviso de Seguridad de Windows al primer uso) o crear regla:
+`New-NetFirewallRule -DisplayName "r36s-pad-recv" -Direction Inbound -Program "C:\ruta\r36s-pad-recv.exe" -Protocol UDP -LocalPort 47999 -Action Allow -Profile Any`
+
+### Consola (agente)
+```sh
+/storage/.local/bin/r36s-pad-agent --host 192.168.10.1 --rate 125
+# opciones: --port 47999 --device /dev/input/event3 --no-grab --deadzone 64 --raw-max 1800 --no-invert-y
+```
+- Por defecto hace **EVIOCGRAB** (modo dedicado: ES deja de recibir input).
+- Sale con **Fn+Start**, Ctrl-C o SIGTERM; al salir envía estado neutro y libera el grab.
+- Log cada 5 s a stderr con paquetes, tasa real, errores, batería y estado de grab.
+
+### Servicio systemd (opcional, modo dedicado)
+```sh
+mkdir -p /storage/.config/system.d
+cp r36s-pad-agent.service /storage/.config/system.d/
+# editar /storage/.config/r36s-pad-agent.conf si el host no es 192.168.10.1
+ln -sf ../r36s-pad-agent.service /storage/.config/system.d/multi-user.target.wants/r36s-pad-agent.service
+systemctl daemon-reload
+systemctl start r36s-pad-agent
+```
+**No habilitar junto a EmulationStation** salvo que se quiera arrancar la consola en modo pad.
+
+## Resultados de pruebas (2026-12-21, usuario ausente)
+
+- `cargo test --workspace`: **16 tests OK** (8 r36s-input, 8 r36s-transport).
+- **Loopback en consola** (agente -> `127.0.0.1:47999` -> `r36s-pad-recv --print`):
+  625 paquetes en 5 s = **125.0 Hz**, `bad=0`, `lost=0`, `batt=90%`, `t` incrementando 8 ms,
+  watchdog -> neutro a los 1000 ms al cortar. `errors=0` en el agente.
+- **Receiver Windows en modo ViGEm** (`--bind 127.0.0.1 --duration 6`, sin paquetes):
+  conecta a ViGEmBus, crea "Controlador de Xbox 360 para Windows" (`USB\VID_045E&PID_028E\01`,
+  presente), 0 errores de update, y al salir lo desenchufa limpiamente.
+- **Consola -> PC por Ethernet**: el agente envía 625 paquetes/5 s (`errors=0`) pero el receiver
+  Windows recibió 0 → **bloqueo del firewall de Windows (perfil Público)**; falta permitir la app
+  o la regla UDP 47999. No es fallo del agente ni del protocolo.
+- Pendiente cuando vuelva el usuario:
+  1. Aceptar el aviso de firewall / crear regla y verificar `--print` desde la consola.
+  2. Probar botones/ejes reales (`--print` muestra cambios; o `joy.cpl` con el mando ViGEm).
+  3. Verificar dirección de sticks (invert_y por defecto estándar; si algún eje sale al revés usar `--no-invert-y` o ajustar config).
+  4. Probar Fn+Start (salida) y EVIOCGRAB con ES (modo dedicado).
+  5. Medir latencia extremo a extremo (el RTT Ethernet PC<->consola es ~1 ms).

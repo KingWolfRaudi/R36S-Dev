@@ -1,0 +1,9 @@
+[package]
+name = "r36s-transport"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Binary UDP protocol v1 for streaming R36S pad state to a host receiver"
+
+[dependencies]

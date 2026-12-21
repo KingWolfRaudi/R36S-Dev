@@ -1,0 +1,11 @@
+[package]
+name = "r36s-input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "R36S gamepad evdev reader, keymap and axis calibration for the r36s_Gamepad kernel device"
+
+[dependencies]
+anyhow.workspace = true
+evdev.workspace = true

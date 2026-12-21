@@ -1,0 +1,20 @@
+[package]
+name = "r36s-pad-recv"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Host receiver: UDP pad state from R36S -> virtual Xbox 360 controller (ViGEmBus on Windows) or text print"
+
+[[bin]]
+name = "r36s-pad-recv"
+path = "src/main.rs"
+
+[dependencies]
+r36s-transport = { path = "../../crates/r36s-transport" }
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+ctrlc.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+vigem-client.workspace = true
