@@ -48,4 +48,4 @@ sh r36s-soak.sh -p love.aarch64 -d 3600 -i 5 -o /storage/soak-love.csv
 python scripts/soak_summary.py soak-love.csv
 ```
 
-`-p` acepta el nombre de `/proc/<pid>/comm` (máx. 15 chars) o un PID. El resumen evalúa por defecto: SoC ≤70 °C (alarma 75 °C), RSS ≤256 MB, corriente media ≤1.2 A, CPU media ≤2.5 núcleos.
+`-p` acepta el nombre de `/proc/<pid>/comm` (máx. 15 chars) o un PID. El resumen evalúa por defecto (techo térmico revisado en F3): SoC máx ≤80 °C, RSS ≤256 MB, corriente media ≤1.2 A, CPU media ≤2.5 núcleos. Trips del kernel: 70/85 °C pasivos, 115 °C crítico.

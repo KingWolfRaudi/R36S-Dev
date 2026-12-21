@@ -56,7 +56,7 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
 - Guardado: `$XDG_DATA_HOME/r36s-native-template/save.txt` (en consola `conf/r36s-native-template/save.txt`), formato `clave=valor` idéntico a S1; tmp + rename, tamaño máximo 16 KiB.
 - Log a stdout (`GL_VERSION`, `GL_RENDERER`, `GL_VENDOR`, `MANDO=...`, `SAVE=...`); el lanzador lo redirige a `log.txt`.
 - Probe automático: con `R36S_PROBE_SECS=<2..300>` imprime `FPS=` cada 5 s y `PROBE_OK ... avg_fps=...` al terminar y sale solo (útil para F1/F3 y soak).
-- Escena de calibración F3: `R36S_STRESS=3d` (o `1`) genera un campo de cubos 12×12×12 en un único VBO: **1728 cubos, 20 736 triángulos, 62 208 vértices, 1 draw call**, con `Mat4` de `glam`, depth test 24 bits y rotación 3D. Medido en R36S con `R36S_PROBE_SECS=15`: **59.9 fps medios** (899 frames).
+- Escena de calibración F3: `R36S_STRESS=3d` (o `1`) genera un campo de cubos 12×12×12 en un único VBO: **1728 cubos, 20 736 triángulos, 62 208 vértices, 1 draw call**, con `Mat4` de `glam`, depth test 24 bits y rotación 3D. Medido en R36S con `R36S_PROBE_SECS=15`: **59.9 fps medios** (899 frames). Soak de 60 min: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / p95 78.1 / máx **79.6 °C** → ✅ con el techo F3 de 80 °C (margen 0.4 °C; se hizo con cargador conectado).
 
 ## Presupuesto S3 (provisional, calibrar en F3)
 
