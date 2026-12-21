@@ -124,6 +124,14 @@ systemctl start r36s-pad-agent
   0x2000/0x4000/0x8000; L1/R1 → 0x0100/0x0200; L2/R2 → lt/rt 255; Select → 0x0020; Start →
   0x0010; L3/R3 → 0x0040/0x0080; D-pad → 0x0001/2/4/8; Fn solo → sin cambio (antes).
   Total 8498 paquetes, `bad=0 lost=0`.
+- **Verificación física final tras el arreglo** (captura `--print` real, 53 s, `total=6674 bad=0 lost=0`):
+  - Stick derecho: derecha → `rx` + (hasta +24764), izquierda → `-rx` (-26028), arriba → `ry` +
+    (+28690), abajo → `-ry` (-24329). Ejes X/Y separados y en sentido XInput correcto.
+  - L3 → `btn=0x0040`; R3 → `btn=0x0080`.
+  - Fn+Start físico → `btn=0x0410` (Start 0x0010 + Guide 0x0400) y el agente **se detiene**
+    (los paquetes cesan; receiver marca `timeout -> neutral`, total congelado en 6674).
+  - `joy.cpl` (vista DirectInput) no pinta bien Guide/L3/R3 en algunos casos; los bits llegan
+    al host y los juegos XInput los reciben.
 - **Tras el arreglo**: `cargo test --workspace` 18 tests OK (10 input + 8 transport);
   simulación uinput: Fn solo → `btn=0x0400` (Guide), Start+Fn → `0x0410` y el agente sale rc=0.
   Agente aarch64 reconstruido y redesplegado en consola (`/storage/.local/bin/r36s-pad-agent`).
