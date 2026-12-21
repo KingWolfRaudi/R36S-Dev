@@ -86,15 +86,51 @@ Acceso: SSH `root@192.168.10.15` (puerto OTG con hub USB + Ethernet QinHeng 10/1
 5. **OTG gadget**: UDC disponible; HID gamepad requiere `CONFIG_USB_CONFIGFS_F_HID=y` (kernel propio) — compatible con plan F3.
 6. **Rumble**: parece soportado por hardware/driver; confirmar con test FF y documentar.
 
+## Pruebas realizadas (2026-12-20/21)
+
+### zram (activado)
+- `rocknix-memory-manager --zram-size 512 --zram-algo lz4` → escribe `/storage/.config/swap.conf` (`ZRAM_SIZE="512"`, `ZRAM_ALGO="lz4"`), persistente.
+- `rocknix-memory-manager --reload` → `/dev/zram0 lz4 512M` swap prioridad 100; `free`: Swap 511 MB; KSM Running, MGLRU enabled, `vm.swappiness=100`.
+- Pendiente: medir con emulador + Moonlight cargando para ver uso real de swap/comprimir.
+
+### Audio — hallazgo de ruta (altavoz en salida HP)
+- `amixer -c 0` controles: `Master` (0–255), `Mic Capture Gain`, `Playback Mux` enum `HP`/`SPK`.
+- **En esta unidad R36S original, el altavoz suena con `Playback Mux = HP` (valor 0, default) y queda mudo con `SPK` (valor 1).** Confirmado con 3 pruebas diferenciadas (1 pitido = SPK+PipeWire → silencio; 2 pitidos = SPK+ALSA directo → silencio; **3 pitidos = HP+PipeWire → audible por altavoz sin auriculares**).
+- Conclusión práctica: **dejar `Playback Mux` en `HP`** (valor por defecto; no cambiarlo). El sink PipeWire `Built-in Audio Headphones` es el correcto; volumen Master 100 % / sink 1.00 funciona.
+- `hp-det` = `gpio2 RK_PC6` (gpio-598) lee `hi` siempre y `event1` reporta `SW_HEADPHONE_INSERT=1`: el kernel cree que hay auriculares siempre. No impide el audio por altavoz con mux HP.
+- `pw-play`, `aplay` (ALSA directo con PipeWire parado) y `paplay` OK. PipeWire 1.6.8 + WirePlumber + pipewire-pulse.
+- Pendiente: confirmar que auriculares físicos suenan igual con mux HP (esperado sí).
+
+### Mando (evtest real, todos los botones pulsados)
+- Dispositivo `/dev/input/event3` (`r36s_Gamepad`), ejes `ABS_X/Y/RX/RY` nominales ±1800.
+- Códigos verificados (todos presentes en log `evtest`):
+  - `304 BTN_SOUTH` = **B**, `305 BTN_EAST` = **A**, `307 BTN_NORTH` = **X**, `308 BTN_WEST` = **Y**
+  - `310 BTN_TL` = L1, `311 BTN_TR` = R1, `312 BTN_TL2` = L2, `313 BTN_TR2` = R2
+  - `314 BTN_SELECT`, `315 BTN_START`, `316 BTN_MODE` = **Fn**, `317 BTN_THUMBL` = L3, `318 BTN_THUMBR` = R3
+  - D-pad: `544` UP, `545` DOWN, `546` LEFT, `547` RIGHT
+- Rangos observados al mover sticks a tope: ABS_X `-1334..1800`, ABS_Y `-1278..1607`, ABS_RX `-1740..1646`, ABS_RY `-1581..1307` → no siempre alcanza ±1800; el agente debe calibrar/normalizar por rango observado (deadzone 64, fuzz/flat 32, `invert-absx/absy` activos).
+- Nota: ROCKNIX mantiene procesos `evtest` sobre event0/2/3 (integración de hotkeys/ES) → para grab exclusivo (`EVIOCGRAB`) el agente deberá convivir o el modo dedicado parará ES.
+
+### Moonlight + Sunshine (streaming PC → consola)
+- Guía completa y comandos: [`docs/guides/sunshine-moonlight.md`](../guides/sunshine-moonlight.md).
+- Host Windows: Sunshine `v2026.914.233613` (servicio `SunshineService`, web `https://192.168.10.1:47990`), emparejado con el cliente R36S (`moonlight pair 192.168.10.1` + `POST /api/pin`).
+- Consola: `moonlight-embedded 2.7.1` en ROCKNIX, config 640×480@60 H.264 15 Mbps **`platform=sdl`** (decode software; el binario no enlaza MPP/RK).
+- Sesión de prueba (24 s): `CLIENT CONNECTED` en Sunshine, captura 59.79 fps, audio Opus 48 kHz estéreo; en consola `moonlight` **41–55 % CPU** (≈0.5 núcleo A35), **RSS 72–76 MB**, temp SoC 60→**66 °C**, MemAvailable ~648 MB; ES+Sway siguen residentes.
+- Lanzamiento desde ES: scripts en `/storage/roms/moonlight/Desktop.sh` y `Steam Big Picture.sh` (`moonlight stream -app "<App>" 192.168.10.1`).
+- Host: GT 730 solo expone **libx264 software** en este Sunshine (sin NVENC); suficiente a 640×480.
+- Pendiente: **ViGEmBus** (gamepad virtual) — instalador silencioso falló; probar interactivo. Confirmación visual/auditiva del usuario y salida limpia con combo de Moonlight.
+
 ## Checklist de pruebas D1
 - [x] Arranque + panel (overlay r36s-panel4)
 - [x] SSH por Ethernet OTG
 - [x] Display/modos/DRM, GPU bench base, CPU/thermal/RAM
-- [x] Input enumerado (evdev/js)
-- [ ] Prueba auditiva altavoz/auriculares
-- [ ] Mando real (botones/ejes) con `evtest`/`jstest`
+- [x] Input enumerado (evdev/js) y probado con pulsaciones reales
+- [x] Audio: ruta HP = altavoz; SPK mudo (dejar HP)
+- [x] zram activado (512 MB lz4) y persistente
+- [x] Moonlight contra Sunshine: sesión 640×480@60, CPU/RSS/temp medidos
+- [ ] ViGEmBus + mando por Moonlight
+- [ ] Confirmar audio de Moonlight en consola y salida con combo
 - [ ] WiFi dongle
-- [ ] Moonlight contra Sunshine (medir fps/CPU/latencia)
 - [ ] Emuladores (FPS/muestras) y PortMaster
 - [ ] Suspender/sleep y carga en puerto USB-C de carga
 - [ ] Prueba completa ArcherOS (requiere backup/restore de la SD única)
