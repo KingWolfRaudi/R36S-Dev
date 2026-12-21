@@ -1,0 +1,19 @@
+* text=auto
+
+# Scripts de juego/PortMaster y fuentes: siempre LF en el repo y en checkout Windows.
+.gitattributes text eol=lf
+.gitignore text eol=lf
+*.sh text eol=lf
+*.gptk text eol=lf
+*.lua text eol=lf
+*.gd text eol=lf
+*.godot text eol=lf
+*.tscn text eol=lf
+*.rs text eol=lf
+*.toml text eol=lf
+*.lock text eol=lf
+*.cmake text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.yml text eol=lf
+*.md text eol=lf
