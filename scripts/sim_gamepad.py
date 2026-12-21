@@ -26,7 +26,8 @@ UI_SET_KEYBIT = 0x40045565
 UI_SET_ABSBIT = 0x40045567
 
 EV_SYN, EV_KEY, EV_ABS = 0, 1, 3
-ABS_X, ABS_Y, ABS_RX, ABS_RY = 0, 1, 2, 3
+# Linux input-event-codes.h: ABS_RX=3 and ABS_RY=4 (ABS_Z=2 is unused here).
+ABS_X, ABS_Y, ABS_RX, ABS_RY = 0, 1, 3, 4
 # R36S evdev codes (verified on hardware)
 KEYS = [304, 305, 307, 308, 310, 311, 312, 313, 314, 315, 316, 317, 318,
         544, 545, 546, 547]
@@ -116,6 +117,8 @@ def main():
             emit(fd, EV_ABS, ABS_X, 0), emit(fd, EV_ABS, ABS_Y, 0),
             emit(fd, EV_ABS, ABS_RX, 0), emit(fd, EV_ABS, ABS_RY, 0),
             syn(fd)))
+        step("press Fn alone (Guide)", lambda: (emit(fd, EV_KEY, KEY_FN, 1), syn(fd)))
+        step("release Fn", lambda: (emit(fd, EV_KEY, KEY_FN, 0), syn(fd)))
         step("press Start", lambda: (emit(fd, EV_KEY, KEY_START, 1), syn(fd)))
         step("press Fn (exit combo)", lambda: (emit(fd, EV_KEY, KEY_FN, 1), syn(fd)))
 

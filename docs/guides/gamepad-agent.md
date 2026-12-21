@@ -49,11 +49,17 @@ Puerto UDP por defecto: **47999**. Cola de salida 0; el receiver descarta paquet
 | Select / Start | 314 / 315 | Back / Start |
 | L3 / R3 | 317 / 318 | LThumb / RThumb |
 | D-pad | 544..547 | D-pad |
-| Fn | 316 BTN_MODE | **hotkey** (no se reenvía); Fn+Start = salir |
+| Fn | 316 BTN_MODE | **Guide** (0x0400) en el host; Fn+Start = salir del agente |
 
-Ejes: ABS_X/Y/RX/RY (0..3), nominal ±1800. `AxisConfig` por defecto: deadzone 64,
+Ejes: **ABS_X=0, ABS_Y=1 (stick izquierdo), ABS_RX=3, ABS_RY=4 (stick derecho)** — códigos
+estándar de Linux (`ABS_Z=2` no se usa); nominal ±1800. `AxisConfig` por defecto: deadzone 64,
 raw_max 1800, invert_y/invert_ry=true (evdev Y abajo-positivo → XInput arriba-positivo),
 rescalado tras deadzone. Flags CLI: `--deadzone`, `--raw-max`, `--no-invert-y`.
+
+> Corrección 2026-12-21: la primera versión usaba ABS_RX=2/ABS_RY=3 por error; con eso el
+> stick derecho quedaba cruzado (horizontal aparecía como Y invertida y la vertical se perdía).
+> Verificado con captura `--print` real y corregido; test de regresión
+> `axis_code_values_match_linux_abi`.
 
 ## Compilar (WSL Ubuntu)
 
@@ -106,16 +112,25 @@ systemctl start r36s-pad-agent
 
 ## Resultados de pruebas (2026-12-21, usuario ausente)
 
-- `cargo test --workspace`: **16 tests OK** (8 r36s-input, 8 r36s-transport).
+- `cargo test --workspace`: **18 tests OK** (10 r36s-input, 8 r36s-transport).
 - **Loopback en consola** (agente -> `127.0.0.1:47999` -> `r36s-pad-recv --print`):
   625 paquetes en 5 s = **125.0 Hz**, `bad=0`, `lost=0`, `batt=90%`, `t` incrementando 8 ms,
   watchdog -> neutro a los 1000 ms al cortar. `errors=0` en el agente.
 - **Receiver Windows en modo ViGEm** (`--bind 127.0.0.1 --duration 6`, sin paquetes):
   conecta a ViGEmBus, crea "Controlador de Xbox 360 para Windows" (`USB\VID_045E&PID_028E\01`,
   presente), 0 errores de update, y al salir lo desenchufa limpiamente.
+- **Captura real en PC (`--print`, 78 s, sin grab)**: stick izq → `lx` ± y `ly` ± (arriba = +ly);
+  stick der → horizontal caía en `ry` (bug ABS_RX/RY) y vertical se perdía; A/B/X/Y → 0x1000/
+  0x2000/0x4000/0x8000; L1/R1 → 0x0100/0x0200; L2/R2 → lt/rt 255; Select → 0x0020; Start →
+  0x0010; L3/R3 → 0x0040/0x0080; D-pad → 0x0001/2/4/8; Fn solo → sin cambio (antes).
+  Total 8498 paquetes, `bad=0 lost=0`.
+- **Tras el arreglo**: `cargo test --workspace` 18 tests OK (10 input + 8 transport);
+  simulación uinput: Fn solo → `btn=0x0400` (Guide), Start+Fn → `0x0410` y el agente sale rc=0.
+  Agente aarch64 reconstruido y redesplegado en consola (`/storage/.local/bin/r36s-pad-agent`).
 - **Integración completa con gamepad virtual uinput** (`scripts/sim_gamepad.py` en la consola,
-  sin intervención física): crea `/dev/input/event4` (`r36s_Gamepad_sim`), agente con `grab=true`
-  + receiver `--print` en loopback. Resultado (238 paquetes en ~2 s, `bad=0 lost=0`):
+  sin intervención física; resultado previo al arreglo de ejes): crea `/dev/input/event4`
+  (`r36s_Gamepad_sim`), agente con `grab=true` + receiver `--print` en loopback. Resultado (238
+  paquetes en ~2 s, `bad=0 lost=0`):
   - `A (305)` → `btn=0x1000` (Xbox A)
   - `L2/R2 (312/313)` → `lt=255 rt=255`
   - `ABS_X=1800` → `lx=32767`; `ABS_Y=1800` → `ly=-32767` (invertido);

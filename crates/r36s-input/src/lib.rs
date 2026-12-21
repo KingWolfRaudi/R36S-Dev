@@ -42,11 +42,12 @@ pub mod code {
     pub const DPAD_DOWN: u16 = 545;
     pub const DPAD_LEFT: u16 = 546;
     pub const DPAD_RIGHT: u16 = 547;
-    // Absolute axes
+    // Absolute axes (Linux input-event-codes.h: ABS_X=0, ABS_Y=1, ABS_Z=2,
+    // ABS_RX=3, ABS_RY=4, ABS_RZ=5; verified on-device with evtest).
     pub const ABS_X: u16 = 0;
     pub const ABS_Y: u16 = 1;
-    pub const ABS_RX: u16 = 2;
-    pub const ABS_RY: u16 = 3;
+    pub const ABS_RX: u16 = 3;
+    pub const ABS_RY: u16 = 4;
 }
 
 /// Xbox 360 / XInput compatible button bitmask (matches ViGEm `XButtons`).
@@ -161,9 +162,9 @@ pub fn map_key_to_button(code: u16) -> Option<u16> {
 
 /// Transforms evdev events into logical pad state.
 ///
+/// Fn is mapped to the Xbox Guide button (`x360::GUIDE`) so the host can see it.
 /// Fn+Start is the dedicated-mode exit combo: when both are held,
-/// [`Mapper::feed_key`] returns `true` and neither Fn nor the combo is forwarded
-/// as a gamepad button.
+/// [`Mapper::feed_key`] returns `true` and the agent exits.
 #[derive(Debug, Clone)]
 pub struct Mapper {
     state: PadState,
@@ -203,6 +204,7 @@ impl Mapper {
         match raw_code {
             code::BTN_FN => {
                 self.fn_down = pressed;
+                self.state.set_button(x360::GUIDE, pressed);
             }
             code::BTN_START => {
                 self.start_down = pressed;
@@ -351,6 +353,24 @@ mod tests {
     }
 
     #[test]
+    fn axis_code_values_match_linux_abi() {
+        // Regression: right stick is ABS_RX=3 / ABS_RY=4 (not 2/3).
+        assert_eq!(code::ABS_X, 0);
+        assert_eq!(code::ABS_Y, 1);
+        assert_eq!(code::ABS_RX, 3);
+        assert_eq!(code::ABS_RY, 4);
+    }
+
+    #[test]
+    fn fn_maps_to_guide() {
+        let mut m = Mapper::new(AxisConfig::default());
+        assert!(!m.feed_key(code::BTN_FN, 1));
+        assert_eq!(m.state().buttons & x360::GUIDE, x360::GUIDE);
+        assert!(!m.feed_key(code::BTN_FN, 0));
+        assert_eq!(m.state().buttons & x360::GUIDE, 0);
+    }
+
+    #[test]
     fn mapper_axes_events() {
         let mut m = Mapper::new(AxisConfig::default());
         m.feed_abs(code::ABS_X, 1800);
@@ -362,5 +382,15 @@ mod tests {
         assert_eq!(s.ly, -32767); // inverted: Linux Y down-positive
         assert_eq!(s.rx, -32767);
         assert!(s.ry > 0); // inverted -900 -> positive
+
+        // Right stick vertical/horizontal use ABS_RX=3 / ABS_RY=4 on the wire.
+        let mut m = Mapper::new(AxisConfig::default());
+        m.feed_abs(code::ABS_RX, 1800);
+        m.feed_abs(code::ABS_RY, 1800);
+        let s = m.state();
+        assert_eq!(s.rx, 32767);
+        assert_eq!(s.ry, -32767);
+        assert_eq!(s.lx, 0);
+        assert_eq!(s.ly, 0);
     }
 }
