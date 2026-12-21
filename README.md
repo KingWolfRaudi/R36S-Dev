@@ -4,9 +4,10 @@ Biblioteca de desarrollo, herramientas y documentación para la consola **R36S**
 
 ## Estado
 
-- **Fase A (en curso)**: workspace Rust con el agente gamepad (`r36s-pad-agent`), protocolo UDP v1 (`r36s-transport`), input/evdev (`r36s-input`) y receiver Windows con ViGEm (`r36s-pad-recv`).
+- **Fase A — MVP gamepad CERRADO**: workspace Rust con agente (`r36s-pad-agent`), protocolo UDP v1 (`r36s-transport`), input/evdev (`r36s-input`) y receiver Windows ViGEm (`r36s-pad-recv`); verificado físicamente (125 Hz, 0 pérdidas, ~2 % CPU, 6.3 MB RSS, todos los controles).
 - **D1 completado** sobre ROCKNIX 20261201: panel, SSH, GPU, audio, mando, zram, Moonlight+Sunshine, PortMaster, PS1/PSP, carga.
 - **Fase B**: fork ROCKNIX (`KingWolfRaudi/RocknixR36S`) compilando en GitHub Actions; pendiente capa de personalización (panel4, zram, binarios propios).
+- **Stack nativo v1 (F2 + F1 runtime)**: 3 stacks por estilo/alcance — S1 LÖVE 11.5, S2 Godot 3.6+FRT, S3 Rust+SDL2+GLES 3.2 — con contrato común `R36S-Target v1`, plantillas en `templates/`, telemetría de soak en `scripts/`. **F1 ejecutado** en consola (2026-12-21): S1/S2/S3 arrancan, renderizan a 60 fps y pasan soak corto; S2 confirmado con `frt_3.6` (`docs/scorecards/f1-stack-probe.md`). **Pendiente**: pulsación física de mando/Fn+Start/audio y **F3** (soak 60 min + calibración de presupuestos).
 - ArcherOS descartada.
 
 ## Estructura
@@ -18,9 +19,12 @@ tools/pad-agent/          # daemon R36S (aarch64): evdev + EVIOCGRAB + UDP 125 H
 host/pad-recv/            # receiver: Windows ViGEmBus (Xbox 360 virtual) o --print
 packaging/systemd/        # unidad systemd del agente (modo dedicado)
 docs/hardware/            # hallazgos de bring-up (panel, ...)
-docs/guides/              # Sunshine+Moonlight, gamepad agent
-docs/scorecards/          # resultados D1/F0
+docs/guides/              # Sunshine+Moonlight, gamepad agent, stacks de juego nativo
+docs/adr/                 # decisiones de arquitectura (stack nativo v1)
+docs/scorecards/          # resultados D1/F0, F1 (pendiente)
 assets/overlays/          # DTBO verificados (panel r36s-panel4)
+templates/                # plantillas de juego: love-game (S1), godot3-game (S2), native-rust (S3)
+scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.py, validate_templates.py
 ```
 
 ## Documentación
@@ -30,6 +34,10 @@ assets/overlays/          # DTBO verificados (panel r36s-panel4)
 - [D1/F0 — Scorecard ROCKNIX en R36S original](docs/scorecards/d1-rocknix-r36s.md): recon on-device y pruebas (zram, audio ruta HP, mando, streaming).
 - [Guía Sunshine + Moonlight](docs/guides/sunshine-moonlight.md): host Windows, emparejamiento, scripts ES, ViGEmBus.
 - [Agente gamepad por red (UDP)](docs/guides/gamepad-agent.md): protocolo, keymap, build, uso y resultados de pruebas.
+- [ADR 0001 — Stack nativo R36S](docs/adr/0001-stack-nativo-r36s.md): decisión, contrato `R36S-Target v1`, presupuestos y alternativas descartadas.
+- [Guía de stacks de juego nativo](docs/guides/native-game-stacks.md): selector por estilo/alcance, reglas por stack, soak y arranque de un juego.
+- [Plantillas de juego](templates/README.md): S1 LÖVE, S2 Godot 3.6/FRT, S3 Rust nativo + telemetría.
+- [F1 — Probe de runtimes](docs/scorecards/f1-stack-probe.md): resultados en consola de S1/S2/S3 + datos en `docs/scorecards/f1-data/`.
 
 ## Build rápido (WSL Ubuntu)
 

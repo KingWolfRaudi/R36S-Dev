@@ -1,7 +1,10 @@
 # r36s-pad-agent + r36s-pad-recv — consola R36S como gamepad por red (UDP)
 
-Estado: **MVP implementado y probado en loopback/consola + ViGEm local**. Pendiente prueba
-física de botones/ejes por el usuario y permitir firewall de Windows para el receiver.
+Estado: **MVP CERRADO (2026-12-21)** — probado de extremo a extremo con la consola física y
+mando viGEm en Windows: 125 Hz estables, 0 pérdidas/errores, botones/ejes/triggers/L3/R3/
+D-pad/Fn=Guide y salida Fn+Start verificados; firewall permitido; agente ~2 % CPU y 6.3 MB RSS.
+Pendiente solo el push de los commits locales (credenciales) y, como extras opcionales,
+WebSocket/descubrimiento, remapeo configurable y variante HID gadget (requiere kernel con F_HID).
 
 ## Componentes
 
