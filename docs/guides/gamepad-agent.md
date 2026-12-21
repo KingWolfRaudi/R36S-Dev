@@ -113,9 +113,26 @@ systemctl start r36s-pad-agent
 - **Receiver Windows en modo ViGEm** (`--bind 127.0.0.1 --duration 6`, sin paquetes):
   conecta a ViGEmBus, crea "Controlador de Xbox 360 para Windows" (`USB\VID_045E&PID_028E\01`,
   presente), 0 errores de update, y al salir lo desenchufa limpiamente.
+- **Integración completa con gamepad virtual uinput** (`scripts/sim_gamepad.py` en la consola,
+  sin intervención física): crea `/dev/input/event4` (`r36s_Gamepad_sim`), agente con `grab=true`
+  + receiver `--print` en loopback. Resultado (238 paquetes en ~2 s, `bad=0 lost=0`):
+  - `A (305)` → `btn=0x1000` (Xbox A)
+  - `L2/R2 (312/313)` → `lt=255 rt=255`
+  - `ABS_X=1800` → `lx=32767`; `ABS_Y=1800` → `ly=-32767` (invertido);
+    `ABS_RX=-1800` → `rx=-32767`; `ABS_RY=-900` → `ry=15779` (invertido y rescalado)
+  - release → todo a 0
+  - `Start (315)` → `btn=0x0010`; luego `Fn (316)` con Start pulsado → **el agente sale con
+    código 0 (combo Fn+Start)**, envía neutro (`flags` pasa a 0x00) y el receiver marca watchdog
+    `timeout (1000 ms) -> neutral state`.
+  - `flags=0x01` durante todo el modo grab; ES sigue vivo tras la prueba.
+- **Receiver Windows (`--print`) con paquetes UDP locales** (Python → 127.0.0.1:47999): decodifica
+  y muestra cambios de estado (`btn=0x1000`, `lt=255 lx=32767 ly=-32767`), `bad=0 lost=0`.
 - **Consola -> PC por Ethernet**: el agente envía 625 paquetes/5 s (`errors=0`) pero el receiver
   Windows recibió 0 → **bloqueo del firewall de Windows (perfil Público)**; falta permitir la app
   o la regla UDP 47999. No es fallo del agente ni del protocolo.
+- **Push a GitHub pendiente**: commit local `93dd5c8` creado; `git push` falló con 403 porque la
+  credencial de git de este PC es de la cuenta `Hugin-Devs` (sin permiso en `KingWolfRaudi/R36S-Dev`).
+  Hace falta autenticar `KingWolfRaudi` (PAT o cambiar credencial) para subir el commit.
 - Pendiente cuando vuelva el usuario:
   1. Aceptar el aviso de firewall / crear regla y verificar `--print` desde la consola.
   2. Probar botones/ejes reales (`--print` muestra cambios; o `joy.cpl` con el mando ViGEm).
