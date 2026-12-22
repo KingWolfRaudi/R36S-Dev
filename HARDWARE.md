@@ -114,8 +114,19 @@ observación empírica de esta unidad concreta se indica.
   standalone (PPSSPP, DuckStation, Flycast, YabaSanshiro, Amiberry, ScummVM, GZDoom, OpenBOR,
   Drastic), PortMaster, **Moonlight Embedded 2.7.1** (config 640×480@60, H.264, 15 Mbps,
   `platform=sdl` software decode; binario sin `librockchip_mpp`), Python 3.14.7, PipeWire 1.6.8.
-- Ocupación RAM en reposo (ROCKNIX con ES+Sway): ~300–330 MB de 981 MB; ES 163 MB RSS,
-  Sway 52 MB, tailscaled 35 MB, smbd 16 MB, PipeWire/WirePlumber ~40 MB.
+- **Imagen propia `20261221`** (fork `RocknixR36S`, base `next` 20-dic-2026, commit `b573023`):
+  mismo kernel 7.1.2 + glibc 2.44/ES 16.0.0/RetroArch 471 cores/Moonlight 2.7.1/PortMaster,
+  pero **KWin** en lugar de Sway (`kwin_wayland --drm --xwayland`, ~113 MB RSS) y lanzamiento de
+  juegos vía `/usr/bin/es-run`; horneados overlay `r36s-panel4`, zram 512 MB lz4 y
+  `/usr/bin/r36s-pad-agent`. Detalle y validación: `docs/scorecards/d2-image-propia-v1.md`.
+  Ojo: en `next`, el arranque sin `FDT` explícito elige R33S por ADC; requiere
+  `/usr/bin/device-switch r36s` o el `FDT` horneado en `extlinux.conf`.
+- Ocupación RAM en reposo:
+  - Oficial 20261201 (ES+Sway): ~300–330 MB usados de 981 MB; ES 163 MB RSS, Sway 52 MB,
+    tailscaled 35 MB, smbd 16 MB, PipeWire/WirePlumber ~40 MB.
+  - Imagen propia 20261221 (ES+KWin): 289 MB usados / 691 MB disponibles; ES 143 MB RSS,
+    kwin_wayland 113 MB, systemd 18 MB, wireplumber 15 MB, pipewire-pulse 13 MB, pipewire 11 MB;
+    tailscaled/smbd no residentes en top.
 - **Arkos antiguo** (base de referencia): Ubuntu 19.10 armhf, glibc 2.30, kernel vendor 4.4,
   SDL2/ALSA/LÖVE; EOL.
 - **Moonlight/Sunshine**: probado PC Windows 11 (i5-4590, GT 730, encoder libx264 software)

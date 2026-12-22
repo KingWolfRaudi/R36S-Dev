@@ -10,7 +10,15 @@ emulación/PortMaster/Moonlight.
    - El build genera `/etc/swap.conf` con `ZRAM_SIZE="512"` y `ZRAM_ALGO="lz4"` (ya estaba lz4)
      vía `projects/ROCKNIX/packages/sysutils/util-linux/package.mk`; `rocknix-memory-manager.service`
      lo aplica al arrancar. Equivale a lo probado on-device con `rocknix-memory-manager --zram-size 512 --zram-algo lz4`.
-2. **Overlay de panel R36S (r36s-panel4) horneado**
+2. **DTB R36S por defecto en `extlinux.conf`** (hallazgo post-flash 2026-12-22):
+   - En la imagen `next` sin `FDT` explícito, el script de arranque de U-Boot (`a_boot.ini`) usa
+     detección por ADC: en esta R36S original el valor cae en el rango de **R33S** y arranca con
+     `Game Console R33S` (`r33s_joypad`, sin sticks analógicos correctos), no con R36S.
+   - Solución: añadir `FDT /rk3326-gameconsole-r36s.dtb` a
+     `projects/ROCKNIX/devices/RK3326/packages/u-boot/config/extlinux/extlinux.conf` (el script lo
+     inserta tras `FDTDIR /`) y/o ejecutar en la consola `/usr/bin/device-switch r36s` + reboot
+     (escribe el `FDT` en `/flash/extlinux/extlinux.conf` y `/flash/device.name`).
+3. **Overlay de panel R36S (r36s-panel4) horneado**
    - Se copia `assets/overlays/r36s-panel4/mipi-panel.dtbo` a
      `projects/ROCKNIX/devices/RK3326/filesystem/usr/share/bootloader/overlays/mipi-panel.dtbo`.
    - `scripts/image` copia `devices/RK3326/filesystem/*` al rootfs; el `bootloader/update.sh` de RK3326

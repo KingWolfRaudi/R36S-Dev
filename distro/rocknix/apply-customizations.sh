@@ -22,6 +22,26 @@ echo "== 1) zram 512 MB por defecto (lz4) =="
 sed -i 's/^\(\s*\)ZRAM_SWAP_SIZE="0"/\1ZRAM_SWAP_SIZE="512"/' "$DEV/options"
 grep -n 'ZRAM_SWAP_SIZE\|ZRAM_COMPRESSION_ALGO' "$DEV/options"
 
+echo "== 1b) FDT R36S por defecto en extlinux.conf (evita que U-Boot elija R33S) =="
+EXTL="$FORK_DIR/projects/ROCKNIX/devices/RK3326/packages/u-boot/config/extlinux/extlinux.conf"
+python3 - "$EXTL" <<'PY'
+import sys
+path = sys.argv[1]
+data = open(path, "rb").read()
+marker = b"FDT /rk3326-gameconsole-r36s.dtb"
+if marker not in data:
+    nl = b"\r\n" if b"\r\n" in data else b"\n"
+    anchor = b"FDTDIR /" + nl
+    if anchor not in data:
+        sys.exit("error: FDTDIR anchor not found in extlinux.conf")
+    data = data.replace(anchor, anchor + b"  FDT /rk3326-gameconsole-r36s.dtb" + nl, 1)
+    open(path, "wb").write(data)
+    print("inserted FDT /rk3326-gameconsole-r36s.dtb")
+else:
+    print("FDT /rk3326-gameconsole-r36s.dtb already present")
+PY
+grep -n 'FDT' "$EXTL"
+
 echo "== 2) overlay de panel r36s-panel4 horneado =="
 mkdir -p "$DEV/filesystem/usr/share/bootloader/overlays"
 cp "$ROOT/assets/overlays/r36s-panel4/mipi-panel.dtbo" \
