@@ -6,6 +6,7 @@ Biblioteca de desarrollo, herramientas y documentación para la consola **R36S**
 
 - **Fase A — MVP gamepad CERRADO**: workspace Rust con agente (`r36s-pad-agent`), protocolo UDP v1 (`r36s-transport`), input/evdev (`r36s-input`) y receiver Windows ViGEm (`r36s-pad-recv`); verificado físicamente (125 Hz, 0 pérdidas, ~2 % CPU, 6.3 MB RSS, todos los controles).
 - **D1 completado** sobre ROCKNIX 20261201: panel, SSH, GPU, audio, mando, zram, Moonlight+Sunshine, PortMaster, PS1/PSP, carga.
+- **Launcher nativo Rust** (`launcher/`, `r36s-launcher`): frontend ligero sobre SDL2 Wayland + framebuffer software, input evdev, catálogo de `es_systems.cfg`; recientes/favoritos, menú Sistema (red, OTA propio, volumen, brillo, info, recarga, suspender/reiniciar/apagar, abrir EmulationStation); oculta su ventana mientras corre un juego y lo cierra con `L1+Select+Start`/`Fn+Start`. En reposo ~0 % CPU y ~69 MB RSS. Integrado en la capa de imagen (`r36s-frontend.sh` + `essway.service`) a la espera de build/flash; guía en `docs/guides/launcher.md`.
 - **Fase B**: fork ROCKNIX (`KingWolfRaudi/RocknixR36S`) compilando en GitHub Actions; pendiente capa de personalización (panel4, zram, binarios propios).
 - **Stack nativo v1 (F2 + F1 completo)**: 3 stacks por estilo/alcance — S1 LÖVE 11.5, S2 Godot 3.6+FRT, S3 Rust+SDL2+GLES 3.2 — con contrato común `R36S-Target v1`, plantillas en `templates/`, telemetría de soak en `scripts/`. **F1 cerrado** en consola (2026-12-21): S1/S2/S3 arrancan, renderizan a 60 fps, pasan soak corto, pruebas físicas de movimiento/audio/puntos/salida OK y consumo medido en descarga (~0.84 A S1, ~0.86 A S2, ~0.77 A S3; reposo ~0.77 A). S2 confirmado con `frt_3.6`; corregido eje Y invertido en S3. Detalle en `docs/scorecards/f1-stack-probe.md`.
 - **F3 (calibración) cerrado (2026-12-21, techo 82 °C aceptado el 2026-12-23)**: techo térmico revisado a SoC ≤82 °C en soak de 60 min (trips kernel 70/85 pasivos, 115 crítico); S1 (200+500) y S3 (20 736 triángulos) cumplen con 60 min (máx 77.3 y 79.6 °C); S2 rechazado con `_draw()` inmediato y con MultiMesh pesado (hasta 85.4 °C) → **S2 restringido a UI/contenido/turnos/lógica ligera** y acción 2D densa derivada a S3; versiones/SHAs congelados. Opcionales completados (2026-12-23): S2 UI con assets importados 60 min ✅ (máx 81.5 °C), S3 perfil PS1-style 30 fps 60 min ✅ (32 928 tris, 138 draws, máx 79.2 °C), S3 144 draws a 60 fps ✅, audio S3 confirmado ✅, guardia de tensión 3.30 V validada ✅. Detalle en `docs/scorecards/f3-calibration.md`.
@@ -21,6 +22,7 @@ crates/r36s-input/        # evdev -> PadState (keymap R36S->Xbox, calibración, 
 crates/r36s-transport/    # protocolo UDP binario v1 (32 B, CRC16)
 tools/pad-agent/          # daemon R36S (aarch64): evdev + EVIOCGRAB + UDP 125 Hz
 host/pad-recv/            # receiver: Windows ViGEmBus (Xbox 360 virtual) o --print
+launcher/                 # r36s-launcher: frontend nativo (SDL2+Wayland, catálogo ES, OTA, sistema)
 packaging/systemd/        # unidad systemd del agente (modo dedicado)
 docs/hardware/            # hallazgos de bring-up (panel, ...)
 docs/guides/              # Sunshine+Moonlight, gamepad agent, stacks de juego nativo
@@ -38,6 +40,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [D2 — Primera imagen propia y validación post-flash](docs/scorecards/d2-image-propia-v1.md): build `b573023`, KWin, zram/panel/agente horneados, bug DTB R33S y corrección.
 - [Panel de la R36S con ROCKNIX](docs/hardware/panel-r36s-rocknix.md): overlay `r36s-panel4` (`mipi-panel.dtbo`).
 - [D1/F0 — Scorecard ROCKNIX en R36S original](docs/scorecards/d1-rocknix-r36s.md): recon on-device y pruebas (zram, audio ruta HP, mando, streaming).
+- [Guía del launcher nativo](docs/guides/launcher.md): arquitectura, controles, menú Sistema, OTA, integración en imagen y pruebas.
 - [Guía Sunshine + Moonlight](docs/guides/sunshine-moonlight.md): host Windows, emparejamiento, scripts ES, ViGEmBus.
 - [Agente gamepad por red (UDP)](docs/guides/gamepad-agent.md): protocolo, keymap, build, uso y resultados de pruebas.
 - [ADR 0001 — Stack nativo R36S](docs/adr/0001-stack-nativo-r36s.md): decisión, contrato `R36S-Target v1`, presupuestos y alternativas descartadas.
@@ -56,6 +59,8 @@ cargo test --workspace
 cargo build --release --target aarch64-unknown-linux-gnu --bin r36s-pad-agent
 cargo build --release --target aarch64-unknown-linux-gnu --bin r36s-pad-recv   # print mode
 cargo build --release --target x86_64-pc-windows-gnu   --bin r36s-pad-recv    # Windows + ViGEm
+cargo test -p r36s-launcher
+cargo build --release --target aarch64-unknown-linux-gnu --bin r36s-launcher  # launcher aarch64
 ```
 Toolchains en WSL: `rustup target add aarch64-unknown-linux-gnu x86_64-pc-windows-gnu`,
 `apt install gcc-aarch64-linux-gnu gcc-mingw-w64-x86-64` (linkers en `.cargo/config.toml`).

@@ -5,6 +5,7 @@ members = [
     "crates/r36s-transport",
     "tools/pad-agent",
     "host/pad-recv",
+    "launcher",
 ]
 
 [workspace.package]

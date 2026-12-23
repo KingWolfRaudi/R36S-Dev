@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Apply R36S-Dev customizations to a clone of the ROCKNIX fork (branch next).
-# Usage: apply-customizations.sh <path-to-RocknixR36S> [path-to-r36s-pad-agent-aarch64]
+# Usage: apply-customizations.sh <path-to-RocknixR36S> [path-to-r36s-pad-agent-aarch64] [path-to-r36s-launcher-aarch64]
+# (the launcher binary can also be passed via R36S_LAUNCHER_BIN; if omitted the
+# binary already committed in the fork is kept)
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
@@ -81,6 +83,33 @@ if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     chmod 755 "$DEV/filesystem/usr/bin/r36s-pad-agent"
     ls -la "$DEV/filesystem/usr/bin/r36s-pad-agent"
 fi
+
+echo "== 3b) binario r36s-launcher (frontend nativo Rust) en la imagen =="
+LAUNCHER_BIN="${3:-${R36S_LAUNCHER_BIN:-}}"
+if [ -n "$LAUNCHER_BIN" ]; then
+    if [ ! -f "$LAUNCHER_BIN" ]; then
+        echo "error: launcher binary not found: $LAUNCHER_BIN" >&2
+        exit 1
+    fi
+    mkdir -p "$DEV/filesystem/usr/bin"
+    cp "$LAUNCHER_BIN" "$DEV/filesystem/usr/bin/r36s-launcher"
+    chmod 755 "$DEV/filesystem/usr/bin/r36s-launcher"
+fi
+if [ -f "$DEV/filesystem/usr/bin/r36s-launcher" ]; then
+    chmod 755 "$DEV/filesystem/usr/bin/r36s-launcher"
+    ls -la "$DEV/filesystem/usr/bin/r36s-launcher"
+else
+    echo "aviso: no hay r36s-launcher en el fork (pasa el binario como 3er argumento o R36S_LAUNCHER_BIN)" >&2
+fi
+
+echo "== 3c) frontend wrapper r36s-frontend.sh y unidad essway.service =="
+mkdir -p "$DEV/filesystem/usr/bin"
+cp "$HERE/files/r36s-frontend.sh" "$DEV/filesystem/usr/bin/r36s-frontend.sh"
+chmod 755 "$DEV/filesystem/usr/bin/r36s-frontend.sh"
+cp "$HERE/files/essway.service" \
+   "$FORK_DIR/projects/ROCKNIX/packages/ui/emulationstation/system.d/essway.service"
+ls -la "$DEV/filesystem/usr/bin/r36s-frontend.sh" \
+       "$FORK_DIR/projects/ROCKNIX/packages/ui/emulationstation/system.d/essway.service"
 
 echo "== 4) updater OTA propio (GitHub Releases de KingWolfRaudi/RocknixR36S) =="
 mkdir -p "$DEV/filesystem/usr/bin"

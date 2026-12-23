@@ -91,10 +91,17 @@ current_version() {
 }
 
 check_update() {
-    line=$(pick_assets latest 2>/dev/null) || {
+    line=$(pick_assets latest 2>/dev/null)
+    rc=$?
+    if [ "$rc" -ne 0 ]; then
+        if [ "$rc" -eq 2 ]; then
+            # Feed unreachable (network / GitHub API error)
+            echo "Update check failed."
+            return 2
+        fi
         echo "No update available."
         return 1
-    }
+    fi
     latest=$(printf '%s\n' "$line" | cut -f1)
     current=$(current_version)
     if [ -n "$latest" ] && [ -n "$current" ] && [ "$latest" -gt "$current" ] 2>/dev/null; then

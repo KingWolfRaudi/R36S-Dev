@@ -1,0 +1,19 @@
+[package]
+name = "r36s-launcher"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Lightweight R36S launcher: SDL2 window over a software framebuffer + evdev input"
+
+[[bin]]
+name = "r36s-launcher"
+path = "src/main.rs"
+
+[dependencies]
+r36s-input = { path = "../crates/r36s-input" }
+anyhow.workspace = true
+libc = "0.2"
+libloading = "0.8"
+fontdue = "0.9"
+roxmltree = "0.20"
