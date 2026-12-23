@@ -27,7 +27,7 @@ check(Util.normalize_axis(-9, 0.04) == -1, "fuera de rango -")
 check(Util.normalize_axis(0 / 0, 0.04) == 0, "NaN -> 0")
 check(Util.normalize_axis(math.huge, 0.04) == 0, "inf -> 0")
 check(Util.normalize_axis(0.5, 0 / 0) == 0, "deadzone NaN -> 0")
-check(Util.normalize_axis(0.5, 2) == 1, "deadzone se recorta a 0.95")
+check(approx(Util.normalize_axis(0.99, 2), 0.8), "deadzone >1 se recorta a 0.95")
 check(Util.normalize_axis("x", 0.04) == 0, "tipo inválido -> 0")
 
 -- vector
