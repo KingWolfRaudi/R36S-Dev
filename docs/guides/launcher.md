@@ -119,6 +119,28 @@ Entorno necesario: `XDG_RUNTIME_DIR=/var/run/0-runtime-dir`,
 `WAYLAND_DISPLAY=wayland-1`, `SDL_VIDEODRIVER=wayland`,
 `SDL_AUDIODRIVER=pulseaudio`, `HOME=/storage`, `PATH=/usr/bin:/usr/sbin`.
 
+## Validación física (2026-12-23, consola R36S original)
+
+Probado por el usuario y aprobado en consola con el launcher desplegado en
+`/storage/.local/bin/r36s-launcher` (ES detenido, wrapper `r36s-frontend.sh`
+con bucle que simula `Restart=always` de systemd):
+
+- Barra superior: reloj, `%` y batería sin solapes y con margen.
+- Lanzar Ports (Vania Slice) y Moonlight: el juego toma pantalla/foco; cerrando
+  con `L1+Select+Start` / `Fn+Start` vuelve a la lista del launcher.
+- Recientes y Favoritos (`X`), menú Sistema completo (Red, OTA "Al día",
+  Volumen, Brillo, Información, Recargar catálogo), y navegación Home/Games/System
+  con mando físico.
+- `Abrir EmulationStation`: sale con 42, arranca ES y al terminar vuelve el
+  launcher. **ES de ROCKNIX no ofrece "Salir EmulationStation"** (solo
+  `RESTART EMULATIONSTATION`, apagar y reiniciar); la vuelta al launcher es con
+  el hotkey global `L1+Select+Start` (mata `emulationstation` vía `set_kill`) o
+  `killall emulationstation` por SSH.
+- Consumo en reposo: 0 ticks de CPU en 5 s, RSS ~68–69 MB.
+
+Pendiente: commit/push (GitHub Desktop) y build `Build → RK3326` para hornear
+`r36s-launcher`, `r36s-frontend.sh` y el nuevo `essway.service` en la imagen.
+
 ## Pendientes / ideas
 
 - Teclado virtual para conectar Wi-Fi con contraseña desde el launcher.
