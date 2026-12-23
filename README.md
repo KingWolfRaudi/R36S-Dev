@@ -31,6 +31,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 ## Documentación
 
 - [HARDWARE.md](HARDWARE.md): ficha técnica de la consola (SoC, GPU, RAM, pantalla, audio, energía, mandos, puertos, software y métricas medidas).
+- [D2 — Primera imagen propia y validación post-flash](docs/scorecards/d2-image-propia-v1.md): build `b573023`, KWin, zram/panel/agente horneados, bug DTB R33S y corrección.
 - [Panel de la R36S con ROCKNIX](docs/hardware/panel-r36s-rocknix.md): overlay `r36s-panel4` (`mipi-panel.dtbo`).
 - [D1/F0 — Scorecard ROCKNIX en R36S original](docs/scorecards/d1-rocknix-r36s.md): recon on-device y pruebas (zram, audio ruta HP, mando, streaming).
 - [Guía Sunshine + Moonlight](docs/guides/sunshine-moonlight.md): host Windows, emparejamiento, scripts ES, ViGEmBus.
