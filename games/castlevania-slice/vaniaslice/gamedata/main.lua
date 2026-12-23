@@ -317,10 +317,22 @@ function love.load(args)
 
   local args_list = args or {}
   probe.enabled = false
-  for _, value in ipairs(args_list) do
-    if value == "--probe" then probe.enabled = true end
-  end
   autoplay = os.getenv("R36S_AUTOPLAY") == "1"
+  local arg_index = 1
+  while arg_index <= #args_list do
+    local value = args_list[arg_index]
+    if value == "--probe" then
+      probe.enabled = true
+    elseif value == "--autoplay" then
+      autoplay = true
+    elseif value == "--probe-secs" and args_list[arg_index + 1] then
+      local seconds = tonumber(args_list[arg_index + 1])
+      if seconds and seconds >= 2 and seconds <= 300 then probe.duration = seconds end
+      arg_index = arg_index + 1
+    end
+    arg_index = arg_index + 1
+  end
+  if os.getenv("R36S_PROBE") == "1" then probe.enabled = true end
 
   saved = Save.load()
   runs = tonumber(saved:get("runs", 0)) or 0
@@ -340,7 +352,7 @@ function love.load(args)
   player.x, player.y = room.left_spawn.x, room.left_spawn.y
   hud_hint_timer = 6.0
 
-  if probe.enabled or os.getenv("R36S_PROBE") == "1" then start_probe(args_list) end
+  if probe.enabled then start_probe(args_list) end
 end
 
 function love.update(dt)

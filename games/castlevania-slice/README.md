@@ -10,8 +10,9 @@ Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Ste
 - Tests puros (28): física AABB/one-way/pinchos, escalado, deadzone, validez de salas.
 - **Probado en PC con LÖVE 11.5** (Windows, `lovec.exe`, NVIDIA GT 730): probe+autoplay a ~60 fps, ventana 640×480 con canvas 320×240 ×2, transición Entrada→Capilla, meta alcanzada en 10.44 s y guardado `best_time`/`runs` persistido.
 - **Probado en R36S (ROCKNIX nightly 20261223, runtime `love_11.5`)**: `OpenGL ES 3.2 Mali-G31`, 640×480 `scale=2 offset=0,0`, `r36s_Gamepad` como GameController, autoplay cruzó a Capilla y llegó a meta; `fps=60` con el cap explícito (solo vsync dejaba ~73 fps en nightly), screenshot verificado, save `best_time=10.10 runs=3`. Requirió extraer `PortMaster.zip` de fábrica a `/storage/roms/ports/` y copiar `/usr/config/PortMaster/control.txt`+`mapper.txt` (la imagen nightly viene sin PortMaster instalado).
+- **Spike web con love.js 11.5 (Chrome headless + SwiftShader)**: `vaniaslice.love` (13.7 KB) corre a **60 fps**, renderer `OpenGL ES 2.0 (WebGL 1.0)`, autoplay completó las 2 salas y la meta en 10.44 s, screenshot verificado (`docs/guides/web-lovejs-spike.md`). Pendiente en web: audio tras gesto de usuario, gamepad real, táctil y rendimiento con carga densa.
 - Cap de frame explícito en `love.update` (inicio-a-inicio, 1/60 s) para no depender solo de vsync.
-- Pendiente: assets pixel-art y música reales, remapeo de controles, táctil móvil, prueba física en consola, decisión Castlevania lineal vs metroidvania, spike web love.js.
+- Pendiente: assets pixel-art y música reales, remapeo de controles, táctil móvil, prueba física en consola, decisión Castlevania lineal vs metroidvania.
 
 ## Estructura
 
@@ -48,11 +49,11 @@ La UI no muestra glifos de botón todavía (para portabilidad); en PC/Steam Deck
 ```bash
 love vaniaslice/gamedata
 love vaniaslice/gamedata --probe          # sale solo y escribe probe.txt/probe.png
-R36S_AUTOPLAY=1 R36S_PROBE=1 R36S_PROBE_SECS=30 love vaniaslice/gamedata   # bot: avanza, salta y ataca solo (recorre salas/meta)
+love vaniaslice/gamedata --probe --probe-secs 15 --autoplay   # bot: avanza, salta y ataca solo (recorre salas/meta)
 lua tests/run.lua                          # 28 tests puros (Lua 5.1+/5.4)
 ```
 
-Probe (env): `R36S_PROBE=1` o `--probe`, duración `R36S_PROBE_SECS` (2–300 s, def. 5), `R36S_AUTOPLAY=1` para demo automática. Escribe `probe.txt` (renderer, ventana, canvas/scale, mando, FPS, kills) y `probe.png` en el directorio de guardado y termina con 0.
+Probe: flags `--probe`, `--probe-secs N` (2–300, def. 5), `--autoplay`; equivalentes por entorno `R36S_PROBE=1`, `R36S_PROBE_SECS`, `R36S_AUTOPLAY=1` (los flags hacen falta en web/love.js, donde no se pueden definir variables de entorno). Escribe `probe.txt` (renderer, ventana, canvas/scale, mando, FPS, kills) y `probe.png` en el directorio de guardado y termina con 0.
 
 ## Presupuesto R36S (S1)
 
