@@ -36,4 +36,12 @@ en el fork (merge de upstream `next` + rebuild) y los dispositivos reciben OTA `
 - `check` real contra GitHub → `No update available.` (aún no hay releases), rc=1.
 - `update` mock con HTTP local → descarga tar+sha, **SHA-256 OK**, mensaje de reinicio.
 - SHA-256 incorrecto → falla y borra archivos descargados; versión inexistente → error claro.
-- **Pendiente**: push del fork + Build + release real + prueba OTA completa en consola (requiere reflashear antes la imagen con el updater propio; la SD actual aún tiene el `/usr/bin/rocknix-update` de upstream en squashfs RO y PATH de ES = `/usr/bin:/usr/sbin`).
+- **Release real (2026-12-23)**: `Release R36S update` run `51216997401` (workflow_dispatch con `run_id=50868627058`)
+  → **success**; publicada release `r36s-ota-20261221-run50868627058` (no draft, latest) con assets
+  `ROCKNIX-RK3326.aarch64-20261221.tar` (1417 MB) + `.sha256`.
+- `rocknix-update releases` en consola contra GitHub real → `20261221`; `check` con OS actual `20261221`
+  → `No update available.` (correcto: igual no es actualización).
+- **Pendiente**: Build nuevo (con updater propio horneado) → release automática vía `workflow_run`
+  → reflashear imagen → probar OTA completa desde ES (detecta versión mayor, descarga, verifica SHA,
+  reinicia y aplica). La SD actual aún tiene el `/usr/bin/rocknix-update` de upstream en squashfs RO
+  (PATH de ES = `/usr/bin:/usr/sbin`), así que el aviso de upstream seguirá ahí hasta el reflash.
