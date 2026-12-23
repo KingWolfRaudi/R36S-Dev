@@ -42,6 +42,9 @@ emulación/PortMaster/Moonlight.
    se cambia `system.language=en_US` → **`es_ES`** y `system.timezone=America/New_York` → **`America/Caracas`**.
    Al primer arranque (o tras update en instalación limpia) `post-update` copia `/usr/config/system/` a
    `/storage/.config/system/`; en instalaciones existentes se respeta la config del usuario.
+   También se activa **`ssh.enabled=1`** por defecto (en builds `nightly`/oficiales upstream SSH viene
+   apagado; en la imagen 20261223 hubo que activarlo a mano en ES → `NETWORK SERVICES → ENABLE SSH`).
+   Nota de seguridad: usuario `root` / password `rocknix`; cambiar con `passwd` o usar clave SSH.
 6. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
    PortMaster, RetroArch, ES, red. `ZRAM_COMPRESSION_ALGO="lz4"` ya estaba.
 

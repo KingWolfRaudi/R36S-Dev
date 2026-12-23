@@ -51,6 +51,7 @@ data = open(path, "rb").read()
 for old, new in (
     (b"system.language=en_US", b"system.language=es_ES"),
     (b"system.timezone=America/New_York", b"system.timezone=America/Caracas"),
+    (b"ssh.enabled=0", b"ssh.enabled=1"),
 ):
     if old in data:
         data = data.replace(old, new)
