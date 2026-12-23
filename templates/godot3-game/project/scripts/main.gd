@@ -36,6 +36,11 @@ var stress_entity_count := 60
 var stress_particle_count := 150
 var stress_entities_mi: MultiMeshInstance2D
 var stress_particles_mi: MultiMeshInstance2D
+var ui_sprites := []
+var ui_labels := []
+var ui_audio: AudioStreamPlayer
+var ui_tick := 0.0
+var ui_step := 0
 
 
 func _ready() -> void:
@@ -48,11 +53,15 @@ func _ready() -> void:
 	add_child(beep)
 	stress = OS.get_environment("R36S_STRESS") == "1"
 	if stress:
-		if OS.get_environment("R36S_STRESS_MODE") == "draw":
+		var mode_env := OS.get_environment("R36S_STRESS_MODE")
+		if mode_env == "draw":
 			stress_mode = "draw"
 			stress_entity_count = 60
 			stress_particle_count = 150
 			_init_stress()
+		elif mode_env == "ui":
+			stress_mode = "ui"
+			_init_stress_ui()
 		else:
 			stress_mode = "multimesh"
 			_init_stress_multimesh()
@@ -134,6 +143,46 @@ func _init_stress() -> void:
 			"y": rand_range(0.0, HEIGHT),
 			"vy": rand_range(20.0, 80.0),
 		})
+
+
+func _init_stress_ui() -> void:
+	# Escena de calibración del alcance S2 (UI/contenido/turnos/lógica ligera)
+	# con assets importados de verdad: tile.png (Sprite) y click.wav (audio).
+	var texture = load("res://assets/tile.png")
+	var stream = load("res://assets/click.wav")
+	for i in range(24):
+		var sprite := Sprite.new()
+		sprite.texture = texture
+		sprite.scale = Vector2(2.0, 2.0)
+		sprite.position = Vector2(80.0 + float(i % 6) * 96.0, 130.0 + float(i / 6) * 76.0)
+		add_child(sprite)
+		ui_sprites.append(sprite)
+	for i in range(6):
+		var label := Label.new()
+		label.text = "UI %d" % (i + 1)
+		label.position = Vector2(20.0 + float(i % 3) * 200.0, 420.0 + float(i / 3) * 24.0)
+		add_child(label)
+		ui_labels.append(label)
+	ui_audio = AudioStreamPlayer.new()
+	ui_audio.stream = stream
+	add_child(ui_audio)
+
+
+func _update_stress_ui(delta: float) -> void:
+	# Lógica de "turno": actualiza cada 0.2 s, no cada frame.
+	ui_tick += delta
+	if ui_tick < 0.2:
+		return
+	ui_tick = 0.0
+	ui_step += 1
+	for i in range(ui_sprites.size()):
+		var sprite = ui_sprites[i]
+		sprite.rotation = 0.0 if (ui_step + i) % 2 == 0 else PI / 8.0
+		var dy := 2.0 if (ui_step + i) % 4 < 2 else -2.0
+		sprite.position = sprite.position + Vector2(0.0, dy)
+	if ui_step % 3 == 0 and ui_audio.stream != null:
+		ui_audio.play()
+	ui_labels[ui_step % ui_labels.size()].text = "Turno %d" % ui_step
 
 
 func _init_stress_multimesh() -> void:
@@ -267,6 +316,8 @@ func _process(delta: float) -> void:
 	if stress:
 		if stress_mode == "multimesh":
 			_update_stress_multimesh(delta)
+		elif stress_mode == "ui":
+			_update_stress_ui(delta)
 		else:
 			_update_stress(delta)
 	else:
@@ -319,6 +370,7 @@ func _write_probe() -> void:
 		"user_dir=" + OS.get_user_data_dir(),
 		"joypads=" + str(Input.get_connected_joypads().size()),
 		"fps=" + str(Engine.get_frames_per_second()),
+		"stress=" + (stress_mode if stress else "off"),
 		"best=" + str(best),
 	]
 	var content := PoolStringArray(lines).join("\n") + "\n"
@@ -343,7 +395,10 @@ func _draw() -> void:
 	draw_string(font, Vector2(12.0, 24.0), "R36S · S2 GODOT 3.6 GLES2 · 640x480", Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, 44.0), "Puntos: %d   Mejor: %d" % [score, best], Color(1, 1, 1, 1))
 	if stress:
-		draw_string(font, Vector2(12.0, 64.0), "STRESS[%s]: %d entidades + %d particulas" % [stress_mode, stress_entities.size(), stress_particles.size()], Color(1, 1, 1, 1))
+		if stress_mode == "ui":
+			draw_string(font, Vector2(12.0, 64.0), "STRESS[ui]: %d sprites + %d labels (assets importados)" % [ui_sprites.size(), ui_labels.size()], Color(1, 1, 1, 1))
+		else:
+			draw_string(font, Vector2(12.0, 64.0), "STRESS[%s]: %d entidades + %d particulas" % [stress_mode, stress_entities.size(), stress_particles.size()], Color(1, 1, 1, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 26.0), "Mueve: cruceta/stick/teclado · Salir: Select (Esc en PC)", Color(0.75, 0.8, 0.9, 1))
 	draw_string(font, Vector2(12.0, HEIGHT - 44.0), "FPS: %d" % Engine.get_frames_per_second(), Color(0.75, 0.8, 0.9, 1))
 

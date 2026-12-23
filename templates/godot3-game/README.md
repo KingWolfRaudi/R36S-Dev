@@ -9,6 +9,7 @@ Validado en consola: `Godot Engine v3.6.stable.frt`, `OpenGL ES 2.0 Renderer: Ma
 ```
 port.json                        manifiesto PortMaster (runtime frt_3.6, arch aarch64)
 R36S Godot3 Template.sh          lanzador PortMaster: monta frt_3.6, gptokeyb, XDG_DATA_HOME
+build-pck.sh                     importa assets y exporta game.pck (GODOT_BIN=Godot 3.6)
 r36sgodot3template/
   r36s.gptk                      mapeo R36S -> teclas (gptokeyb)
   gamedata/game.pck              export desde Godot 3.6 (no versionado)
@@ -17,20 +18,21 @@ project/                         proyecto Godot 3.6 (GLES2, 640x480, GDScript ti
   export_presets.cfg             preset "Linux/X11" para exportar PCK
   scenes/Main.tscn
   scripts/main.gd
+  assets/tile.png (+ .import)    sprite 16x16 importado (escena UI de calibración)
+  assets/click.wav (+ .import)   beep 880 Hz importado (escena UI)
 ```
 
 ## Exportar el `.pck`
 
 Con el editor Godot **3.6** (no 4.x): abrir `project/` → Proyecto → Exportar → preset `Linux/X11` → **Export PCK/ZIP** → guardar como `r36sgodot3template/gamedata/game.pck`.
 
-También por CLI con Godot 3.6 headless (probado en F1, PCK de 8.7 KB):
+También por CLI con Godot 3.6 headless (importa assets y exporta; PCK con assets ~26 KB):
 
 ```bash
-Godot_v3.6-stable_linux_headless.64 --path project \
-  --export-pack "Linux/X11" r36sgodot3template/gamedata/game.pck
+GODOT_BIN=/ruta/Godot_v3.6-stable_linux_headless.64 ./build-pck.sh
 ```
 
-Sin `game.pck` el lanzador muestra mensaje y sale sin tocar nada.
+`build-pck.sh` ejecuta primero `--editor --quit` para importar `assets/` (genera `assets/*.import` y `.import/`); sin ese paso el PCK no incluye texturas/audios importados. Sin `game.pck` el lanzador muestra mensaje y sale sin tocar nada.
 
 ## Reglas de la plantilla
 
@@ -44,6 +46,7 @@ Sin `game.pck` el lanzador muestra mensaje y sale sin tocar nada.
   - **`R36S_STRESS=1` (MultiMeshInstance2D, por defecto 60+150)**: barrido 200+500 → 39 fps, 120+300 → 49, 100+250 → 59, 80+200 → 59, 60+150 → 60 fps. El coste es de lógica GDScript por entidad/frame, no de dibujo. **Soak**: 60+150 → CPU 0.88 núcleos, SoC **85.4 °C** en 30 s; 20+50 → CPU 0.58 núcleos, SoC **83.5 °C** en 70 s desde 64.6 °C en reposo (con cargador). Ambos >80 °C, abortados.
   - **`R36S_STRESS_MODE=draw` (`_draw()` inmediato, 60+150)**: 200+500 → 32 fps; 60+150 → 60 fps pero SoC **85 °C** en <5 min y apagón por baja tensión; 30+75 → 83.8 °C en 90 s.
   - **Conclusión**: en S2 (Godot 3 GLES2) las decenas de entidades actualizadas por frame en GDScript cuestan 0.6–1.0 núcleos de CPU y superan el techo de 80 °C; reservar S2 a **UI/contenido/turnos/lógica ligera** y escalar acción 2D densa a **S3 nativo**. Evitar `_draw()` por entidad; usar nodos `Sprite`/`MultiMesh` no basta si la lógica por frame es pesada. Cualquier juego S2 debe pasar su propio soak de 60 min ≤80 °C.
+  - **`R36S_STRESS_MODE=ui` (alcance S2 real + assets importados)**: `tile.png` (24 `Sprite` con textura importada), 6 `Label` y `click.wav` (audio importado); lógica de "turno" cada 0.2 s (no cada frame) y beep cada 0.6 s. Probe 15 s: **60 fps**, sin errores. Pensado para soak de 60 min ≤80 °C con el cargador desconectado.
 
 ## Presupuesto S2 (provisional, calibrar en F3)
 
