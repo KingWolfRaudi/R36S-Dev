@@ -10,6 +10,11 @@
 #
 # -p acepta el nombre exacto de /proc/<pid>/comm (máx. 15 chars) o un PID.
 # Por defecto: duración 3600 s, intervalo 5 s, salida /storage/soak-<proc>-<fecha>.csv
+#
+# Salvaguarda de tensión (F3): en descarga, si voltage_avg cae por debajo de
+# R36S_MIN_VOLTAGE_UV (por defecto 3300000 µV = 3.30 V), escribe una fila con
+# pid=lowbat y termina con código 4. Evita apagones por celda agotada cuando el
+# gauge de capacidad sobreestima la carga restante.
 set -eu
 
 PROC=""
@@ -55,6 +60,9 @@ esac
 
 CLK_TCK=$(getconf CLK_TCK 2>/dev/null || echo 100)
 is_uint "$CLK_TCK" && [ "$CLK_TCK" -ge 1 ] || CLK_TCK=100
+
+MIN_VOLTAGE_UV="${R36S_MIN_VOLTAGE_UV:-3300000}"
+is_uint "$MIN_VOLTAGE_UV" && [ "$MIN_VOLTAGE_UV" -ge 1000000 ] || MIN_VOLTAGE_UV=3300000
 
 find_pid() {
   for d in /proc/[0-9]*; do
@@ -120,6 +128,23 @@ read_voltage_v() {
   done
 }
 
+read_battery_voltage_uv() {
+  for field in voltage_now voltage_avg; do
+    for p in /sys/class/power_supply/*; do
+      [ -r "$p/$field" ] || continue
+      raw=$(cat "$p/$field" 2>/dev/null || true)
+      is_uint "$raw" || continue
+      printf '%s\n' "$raw"
+      return 0
+    done
+  done
+}
+
+read_battery_status() {
+  p=/sys/class/power_supply/battery
+  [ -r "$p/status" ] && cat "$p/status" 2>/dev/null || true
+}
+
 read_proc_cpu_ticks() {
   [ -r "/proc/$1/stat" ] || return 1
   sed 's/.*) //' "/proc/$1/stat" | awk '{ print $12 + $13 }'
@@ -171,6 +196,14 @@ while :; do
   GPU=$(read_zone gpu-thermal 2>/dev/null || true)
   CUR=$(read_current_a 2>/dev/null || true)
   VOLT=$(read_voltage_v 2>/dev/null || true)
+  VOLT_UV=$(read_battery_voltage_uv 2>/dev/null || true)
+  STATUS=$(read_battery_status 2>/dev/null || true)
+
+  if [ -n "$VOLT_UV" ] && [ "$VOLT_UV" -lt "$MIN_VOLTAGE_UV" ] && [ "$STATUS" = "Discharging" ]; then
+    printf '%s,%d,lowbat,,,,,,,%s\n' "$(date +%Y-%m-%dT%H:%M:%S)" "$((NOW - START))" "$VOLT" >> "$OUT"
+    echo "ALERTA: tension de bateria ${VOLT} V < $(awk -v v="$MIN_VOLTAGE_UV" 'BEGIN { printf "%.2f", v / 1000000.0 }') V en descarga; soak detenido en $OUT" >&2
+    exit 4
+  fi
 
   printf '%s,%d,%s,%s,%s,%s,%s,%s,%s,%s\n' \
     "$(date +%Y-%m-%dT%H:%M:%S)" "$((NOW - START))" "$PID" \

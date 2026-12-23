@@ -102,6 +102,17 @@ class SoakSummaryTests(unittest.TestCase):
         path = self._write([row(0), dead])
         self.assertEqual(run_main([str(path)]), 1)
 
+    def test_corte_por_baja_tension(self) -> None:
+        guard = row(5, current="0.800")
+        guard["pid"] = "lowbat"
+        for key in ("cpu_pct", "rss_kb", "mem_available_kb", "soc_c", "gpu_c", "current_a"):
+            guard[key] = ""
+        guard["voltage_v"] = "3.290"
+        path = self._write([row(0), guard])
+        self.assertEqual(run_main([str(path)]), 1)
+        rows, dead, lowbat = soak_summary.load_rows(path)
+        self.assertEqual((len(rows), dead, lowbat), (1, 0, 1))
+
     def test_csv_invalido_o_vacio(self) -> None:
         path = self._write([])
         self.assertEqual(run_main([str(path)]), 2)

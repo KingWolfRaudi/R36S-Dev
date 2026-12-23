@@ -87,8 +87,8 @@ def _stats(values: list[float]) -> Stats | None:
     )
 
 
-def load_rows(path: Path) -> tuple[list[dict[str, str]], int]:
-    """Devuelve (filas, filas_muertas). Lanza OSError/ValueError si es inválido."""
+def load_rows(path: Path) -> tuple[list[dict[str, str]], int, int]:
+    """Devuelve (filas, filas_muertas, filas_lowbat). Lanza OSError/ValueError si es inválido."""
     with path.open("r", encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle)
         if reader.fieldnames is None:
@@ -98,12 +98,17 @@ def load_rows(path: Path) -> tuple[list[dict[str, str]], int]:
             raise ValueError("faltan columnas: " + ", ".join(missing))
         rows: list[dict[str, str]] = []
         dead = 0
+        lowbat = 0
         for row in reader:
-            if (row.get("pid") or "").strip() == "dead":
+            pid = (row.get("pid") or "").strip()
+            if pid == "dead":
                 dead += 1
                 continue
+            if pid == "lowbat":
+                lowbat += 1
+                continue
             rows.append(row)
-    return rows, dead
+    return rows, dead, lowbat
 
 
 def summarize(rows: Iterable[dict[str, str]]) -> dict[str, Stats | None]:
@@ -182,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("--max-temp no puede ser mayor que --alarm-temp")
 
     try:
-        rows, dead = load_rows(args.csv)
+        rows, dead, lowbat = load_rows(args.csv)
     except (OSError, ValueError, csv.Error) as exc:
         print(f"error: no se pudo leer {args.csv}: {exc}", file=sys.stderr)
         return 2
@@ -193,7 +198,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     print(f"fichero: {args.csv}")
-    print(f"muestras: {len(rows)} validas, {dead} muertas, duracion {summary['elapsed_s'].maximum:.0f} s")
+    print(
+        f"muestras: {len(rows)} validas, {dead} muertas, {lowbat} lowbat, "
+        f"duracion {summary['elapsed_s'].maximum:.0f} s"
+    )
     print(f"CPU:    {_fmt(summary['cpu_cores'], 'nucleos')}")
     print(f"RSS:    {_fmt(summary['rss_mb'], 'MB')}")
     print(f"MemLib: {_fmt(summary['mem_available_mb'], 'MB')}")
@@ -211,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
     violations = check_budgets(summary, budgets)
     if dead:
         violations.append(f"{dead} muestras con proceso muerto")
+    if lowbat:
+        violations.append(f"{lowbat} corte(s) por baja tension de bateria (guardia <3.3 V)")
     if violations:
         print("VIOLACIONES:")
         for item in violations:
