@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "vaniaslice.zip",
+  "items": [
+    "Vania Slice.sh",
+    "vaniaslice"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Vania Slice",
+    "porter": [
+      "R36S-Dev"
+    ],
+    "desc": "Vertical slice 2D de acción tipo Castlevania para R36S (stack S1 LÖVE 11.5): lienzo 320x240 x2, 2 salas, enemigos, latigazo, pinchos, guardado y capa de input portable.",
+    "inst": "Listo para ejecutar.",
+    "genres": [
+      "action",
+      "platformer"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}
