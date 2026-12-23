@@ -45,6 +45,7 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 - **Presupuesto**: 60 fps (media ≥58); RSS ≤200 MB; CPU ≤2.0 núcleos; arranque ≤5 s; VRAM/atlas ≤64 MB.
 - **Cuidados**: LuaJIT ARM64 con zona JIT limitada (`jit.off()` si hay recompilación constante); evitar allocations por frame; FFI nativo solo con `.so` aarch64; shaders GLSL ES.
 - **Plantilla**: `templates/love-game/` — incluye mando SDL con fallback calibrado, save atómico, salida Fn+Start, demo sin assets y test de lógica pura (`tests/test_util.lua`).
+- **Web (spike 2026-12-23)**: `love.js 11.5` (2dengine) ejecutó Vania Slice sin cambios de código: 60 fps, GLES2 sobre WebGL1, 2 salas + meta en 10.44 s (`docs/guides/web-lovejs-spike.md`). Viable para 2D ligero/medio; pendiente audio tras gesto, gamepad real, táctil/móvil y carga densa (sin LuaJIT).
 
 ### S2 — Godot 3.6 GLES2 + FRT (condicional)
 

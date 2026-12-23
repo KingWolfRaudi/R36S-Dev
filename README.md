@@ -41,6 +41,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [Guía de stacks de juego nativo](docs/guides/native-game-stacks.md): selector por estilo/alcance, reglas por stack, soak y arranque de un juego.
 - [Plantillas de juego](templates/README.md): S1 LÖVE, S2 Godot 3.6/FRT, S3 Rust nativo + telemetría.
 - [Vania Slice — vertical slice Castlevania-like (S1)](games/castlevania-slice/README.md): jugador (correr/saltar/latigazo), 2 salas enlazadas, enemigos, pinchos, meta, guardado, input portable, probe y 28 tests puros.
+- [Spike web S1 con love.js 11.5](docs/guides/web-lovejs-spike.md): Vania Slice en Chrome headless a 60 fps (GLES2/WebGL1), 2 salas y meta en 10.44 s; límites y pendientes web.
 - [F1 — Probe de runtimes](docs/scorecards/f1-stack-probe.md): resultados en consola de S1/S2/S3 + datos en `docs/scorecards/f1-data/`.
 
 ## Build rápido (WSL Ubuntu)
