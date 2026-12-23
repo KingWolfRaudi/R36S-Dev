@@ -2,7 +2,7 @@
 
 **Estado: confirmada en F1 (2026-12-21) con `frt_3.6`; alcance restringido en F3.** `frt_3.5.2` (Godot 3.5.3) queda como fallback documentado. No usar Godot 4 en R36S. **Solo UI/contenido/turnos/lógica ligera**: la acción 2D con muchas entidades activas por frame en GDScript supera el techo térmico de 82 °C (ver F3); para eso usar S3.
 
-Validado en consola: `Godot Engine v3.6.stable.frt`, `OpenGL ES 2.0 Renderer: Mali-G31`, 640×480, 60 fps, save en `conf/`, soak 30 s: 0.41 núcleos, 144 MB RSS, 65.8 °C máx. Pendiente: pulsación física del mando/teclado mapeado y assets importados.
+Validado en consola: `Godot Engine v3.6.stable.frt`, `OpenGL ES 2.0 Renderer: Mali-G31`, 640×480, 60 fps, save en `conf/`, soak 30 s: 0.41 núcleos, 144 MB RSS, 65.8 °C máx. Prueba física F1 OK (gptokeyb + cruceta/stick, audio, puntos, Select sale). F3: assets importados (`tile.png`, `click.wav`) en PCK y escena UI+turnos validada 60 min en descarga (0.38 núcleos, 152 MB RSS, SoC máx 81.5 °C).
 
 ## Estructura
 
@@ -48,15 +48,16 @@ GODOT_BIN=/ruta/Godot_v3.6-stable_linux_headless.64 ./build-pck.sh
   - **Conclusión**: en S2 (Godot 3 GLES2) las decenas de entidades actualizadas por frame en GDScript cuestan 0.6–1.0 núcleos de CPU y superan el techo de 82 °C; reservar S2 a **UI/contenido/turnos/lógica ligera** y escalar acción 2D densa a **S3 nativo**. Evitar `_draw()` por entidad; usar nodos `Sprite`/`MultiMesh` no basta si la lógica por frame es pesada. Cualquier juego S2 debe pasar su propio soak de 60 min ≤82 °C.
   - **`R36S_STRESS_MODE=ui` (alcance S2 real + assets importados)**: `tile.png` (24 `Sprite` con textura importada), 6 `Label` y `click.wav` (audio importado); lógica de "turno" cada 0.2 s (no cada frame) y beep cada 0.6 s. Probe 15 s: **60 fps**, sin errores. Pensado para soak de 60 min ≤82 °C con el cargador desconectado.
 
-## Presupuesto S2 (provisional, calibrar en F3)
+## Presupuesto S2 (calibrado en F3)
 
 - 2D: 60 fps, RSS ≤256 MB (objetivo 220), arranque ≤8 s; **CPU sostenida objetivo ≤0.5–0.6 núcleos** (F3: con ~0.6 núcleos sostenidos la consola pasa de 82 °C con cargador; la escena mínima midió 0.41 núcleos / 65.8 °C en 30 s en descarga). Escenas con muchas entidades activas por frame en GDScript → no aptas; reducir lógica por frame o pasar a S3.
 - 3D low-poly (solo turnos/isométrico sencillo): 30–60 fps, ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; validar soak propio.
 - Si el juego es 3D en tiempo real, acción 2D con muchas entidades o no cabe tras recortar → S3 (nativo).
 
-## F1 — resultados y pendientes
+## F1/F3 — resultados
 
 - ✅ `frt_3.6.squashfs` descargado con `harbourmaster runtime_check` (11.75 MB) y funcionando bajo Sway con fullscreen vía `pm_platform_helper`.
 - ✅ Medido en soak: CPU media 0.41 núcleos, RSS 144 MB, SoC máx 65.8 °C, MemAvailable 559 MB. Dentro de presupuesto.
 - ✅ Prueba física (usuario): `r36s.gptk` mueve con cruceta y stick, tono audible al recoger, save (`best=23`) y Select (→ Esc) sale a ES desmontando el runtime. Consumo en juego ~0.85–0.87 A.
-- ⚠️ Pendiente: probar assets importados (texturas/audio) en el PCK; soak 60 min (F3).
+- ✅ F3 opcional: assets importados en PCK (26.5 KB) con `build-pck.sh`; escena `R36S_STRESS_MODE=ui` 60 fps, soak 60 min en descarga: 0.38 núcleos, 152 MB RSS, SoC máx 81.5 °C (p95 78.5 °C) ✅.
+- ✅ F3 rechazos documentados arriba (`_draw()` y MultiMesh con lógica densa → 83.5–85.4 °C); no usar S2 para acción 2D densa.

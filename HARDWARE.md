@@ -62,6 +62,13 @@ observación empírica de esta unidad concreta se indica.
   (probada por el usuario, funciona).
 - Batería: Li-Ion **3.4 Ah** diseño (`CHARGE_FULL_DESIGN` 3,380,000 µAh), 3.4–4.2 V,
   corriente máx. de carga 2 A; en pruebas: ~90 % con 3.6 V y descarga ~0.76 A bajo uso.
+  - **Capacidad real medida (2026-12-23)**: **≈1.19 Ah / 4.33 Wh de 100 % a 3.30 V en carga**
+    (~1.22–1.25 Ah hasta el corte de protección; **~36 % de los 3.4 Ah de diseño**),
+    autonomía ≈1.4 h a 0.85 A. El gauge `charge_full=3380 mAh` ("99.4 %") es nominal y no
+    refleja la degradación; el % mostrado no es fiable (vacío real al 71–53 % mostrado) →
+    usar **tensión bajo carga ≈3.3 V** o la guardia de `r36s-soak.sh`. Recomendado sustituir
+    la celda (1S Li-Ion 3.4 Ah, reemplazable) para sesiones largas. Detalle en
+    `docs/scorecards/f3-calibration.md`.
 - Consumo observado (orientativo): SoC 60 °C en reposo con ES+Sway; 66 °C tras 24 s de
   streaming Moonlight con decode software. Sin ventilador.
 - Zonas térmicas: `soc-thermal`, `gpu-thermal`.
@@ -145,5 +152,5 @@ observación empírica de esta unidad concreta se indica.
 | Pantalla | 640×480 @ 59.936 Hz (también 75.03 / 50.02 Hz) |
 | Red Ethernet USB | 100 Mb/s, RTT ~1 ms, 0 % pérdida |
 | Moonlight (decode soft) | 41–55 % CPU, RSS 72–76 MB, 66 °C |
-| Batería | 3.38 Ah diseño, carga 2 A máx., puerto carga OK |
+| Batería | 3.4 Ah diseño; **capacidad real medida ≈1.19 Ah / 4.33 Wh hasta 3.30 V (~36 %; gauge de % no fiable)**; carga 2 A máx., puerto carga OK |
 | Almacenamiento | 32 GB SD sistema (vfat boot 2 GB + ext4 27 GB) + 2ª SD ROMs |

@@ -6,7 +6,7 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 
 | Estilo / alcance | Stack | Runtime | Plantilla |
 |---|---|---|---|
-| 2D pixel-art/retro: arcade, acción, plataformas, puzzle, roguelike, shmup; HUD/menús simples | **S1 — LÖVE 11.5** | `love_11.5` (compartido) | `templates/love-game/` |
+| 2D pixel-art/retro: arcade, acción moderada, plataformas, puzzle, roguelike de acción tipo Dead Cells, shmup; HUD/menús simples | **S1 — LÖVE 11.5** | `love_11.5` (compartido) | `templates/love-game/` |
 | 2D con mucho contenido/UI/escenas: RPG, aventura, gestión, táctica, narrativo; 3D low-poly por turnos/isométrico; **poca lógica activa por frame** | **S2 — Godot 3.6 GLES2 + FRT** (confirmado F1; alcance restringido F3) | `frt_3.6` (fallback `frt_3.5.2`) | `templates/godot3-game/` |
 | 3D real/low-poly en tiempo real (PS1/early-3D); **acción 2D con muchas entidades activas por frame**; port de motor C/C++ | **S3 — Rust + SDL2 + GLES 3.2** | binario propio | `templates/native-rust/` |
 
@@ -51,9 +51,9 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 
 - **Stack**: Godot 3.6 GLES2 + GDScript tipado (sin C#; sin GDExtension salvo `.so` aarch64); runtime `frt_3.6` (fallback `frt_3.5.2`/Godot 3.5.3); input por teclado con `r36s.gptk` + gptokeyb; `FRT_NO_EXIT_SHORTCUTS`; export `.pck`.
 - **Alcance**: 2D con muchos sistemas/escenas/mapas/diálogos y **poca lógica activa por frame**; 3D low-poly por turnos/isométrico sencillo; no acción 3D en tiempo real ni acción 2D con muchas entidades activas por frame (→ S3).
-- **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); CPU ≤2.0 núcleos; arranque ≤8 s; VRAM ≤96 MB; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso.
-- **Condición**: F1 debe validar `frt_3.6` en la unidad. Si falla: fijar `frt_3.5.2` o descartar S2.
-- **Plantilla**: `templates/godot3-game/` — proyecto GLES2 640×480, `Main.tscn`, `main.gd` con save atómico, `r36s.gptk`, lanzador FRT.
+- **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); **CPU sostenida objetivo ≤0.5–0.6 núcleos** (revisado en F3; con ~0.6 sostenidos y lógica por frame se supera el techo); arranque ≤8 s; VRAM ≤96 MB; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; **SoC ≤82 °C en soak de 60 min**.
+- **Estado F1/F3**: `frt_3.6` confirmado en F1 (fallback `frt_3.5.2` documentado). Escena UI mínima con assets importados en descarga: 60 fps, 0.38 núcleos, 152 MB RSS, SoC máx 81.5 °C en 60 min ✅. Cada juego S2 debe pasar su propio soak de 60 min ≤82 °C.
+- **Plantilla**: `templates/godot3-game/` — proyecto GLES2 640×480, `Main.tscn`, `main.gd` con save atómico, `r36s.gptk`, lanzador FRT; assets importados de ejemplo (`tile.png`, `click.wav`) y `build-pck.sh` (import + export PCK).
 
 ### S3 — Nativo Rust + SDL2 + GLES 3.2
 
@@ -67,19 +67,19 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 | 3D low-poly | 60 | 640×480 o 480×360 interno | ≤~25k triángulos/frame, ≤~150 draw calls, 1 luz direccional por vértices, sin sombras en tiempo real |
 | 3D real/PS1-style | 30 bloqueados | 320×240–480×360 interno | ≤~40k triángulos/frame, ≤~200 draw calls, luz horneada/vertex color, sin postproceso |
 
-  Común: RSS ≤256 MB duro, CPU ≤2.5 núcleos en 3D, SoC ≤70 °C, corriente ≤1.2 A, VRAM ≤96 MB (ETC2/ASTC).
+  Común: RSS ≤256 MB duro, CPU ≤2.5 núcleos en 3D, **SoC ≤82 °C en soak de 60 min**, corriente ≤1.2 A, VRAM ≤96 MB (ETC2/ASTC).
 - **Cuidados**: sin GL de escritorio (EGL/GLES únicamente); bajo Sway usar backend SDL Wayland (no `PLATFORM_DRM` de raylib: bug de `fbCache` con blob Mali); input en ejes de pantalla (Y abajo) → invertir Y al pasar a NDC (`input::ndc_delta`, regresión detectada en F1); GPU tile-based → evitar overdraw, transparencias apiladas, MSAA y postproceso; si el slice 3D no sostiene 30 fps con recortes, recortar diseño o descartar concepto (no subir OC).
-- **Plantilla**: `templates/native-rust/` — crate independiente; `lib` testeable sin SDL2 (`cargo test --lib --no-default-features`, 14 tests), `main.rs` con ventana GLES 3.2, shaders GLES 3.00, GameController, save atómico, CI de build cruzado.
+- **Plantilla**: `templates/native-rust/` — crate independiente; `lib` testeable sin SDL2 (`cargo test --lib --no-default-features --locked`, 16 tests), `main.rs` con ventana GLES 3.2, shaders GLES 3.00, audio SDL2/PipeWire, GameController, save atómico, cap de frames explícito, escena de estrés 3D/draws/FPS y CI de build cruzado.
 
 ## 4. Presupuestos y telemetría
 
-Límites operativos. Los presupuestos por stack se están calibrando en F3 (`docs/scorecards/f3-calibration.md`); los datos de hardware verificados están en `HARDWARE.md`.
+Límites operativos. Los presupuestos por stack quedaron calibrados en F3 (`docs/scorecards/f3-calibration.md`); los datos de hardware verificados están en `HARDWARE.md`.
 
 **Calibración F3 (probes de 15 s + soaks de 60 min; detalle en `docs/scorecards/f3-calibration.md`)**:
 - **S1 LÖVE**: 200 entidades + 500 partículas → 60 fps. Soak 60 min: CPU 0.39 núcleos, RSS 70 MB, **SoC máx 77.3 °C** → ✅ con techo 82 °C (❌ con el objetivo inicial 70/75, ya descartado).
-- **S2 Godot 3.6 + FRT**: `_draw()` inmediato (200+500 = 32 fps; 60+150 = 60 fps pero SoC 85 °C en <5 min y apagón por baja tensión) y `MultiMeshInstance2D` (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) → **rechazado para gameplay con decenas de entidades actualizadas por frame en GDScript**. El coste es de lógica GDScript, no de dibujo. **Alcance S2 revisado**: UI/contenido/turnos/lógica ligera; acción 2D densa → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego debe pasar su soak de 60 min ≤82 °C.
-- **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps; soak 60 min: CPU 0.13 núcleos, RSS 51 MB, **SoC máx 79.6 °C** (margen 0.4 °C) → ✅ con techo 82 °C. Binario ~530 KB stripped. Pendiente probar más draw calls (presupuesto de ≤150 draw calls sin medir aún).
-- **Techo térmico revisado**: SoC máx ≤82 °C en soak de 60 min (`soak_summary.py` por defecto `--max-temp 80 --alarm-temp 80`). Trips kernel: 70/85 pasivos, 115 crítico. El calor lo manda GPU/overdraw (partículas, transparencias, resolución) más que la CPU; 10–20 min para estabilizar.
+- **S2 Godot 3.6 + FRT**: `_draw()` inmediato (200+500 = 32 fps; 60+150 = 60 fps pero SoC 85 °C en <5 min y apagón por baja tensión) y `MultiMeshInstance2D` (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) → **rechazado para gameplay con decenas de entidades actualizadas por frame en GDScript**. El coste es de lógica GDScript, no de dibujo. **Alcance S2 revisado**: UI/contenido/turnos/lógica ligera; acción 2D densa → S3. Escena UI con assets importados en descarga: 60 fps, CPU 0.38 núcleos, RSS 152 MB, **SoC máx 81.5 °C** en 60 min ✅. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego debe pasar su soak de 60 min ≤82 °C.
+- **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps; soak 60 min: CPU 0.13 núcleos, RSS 51 MB, **SoC máx 79.6 °C** → ✅ con techo 82 °C. Binario ~530 KB stripped. Multi-draw 144 draw calls a 60 fps → 59.3 fps ✅. Perfil PS1-style (2744 cubos, **32 928 triángulos**, 138 draw calls, 30 fps bloqueados) → 29.9 fps; soak 60 min en descarga: CPU 0.23 núcleos, RSS 58 MB, **SoC máx 79.2 °C** ✅. Audio SDL2/PipeWire audible confirmado físicamente ✅.
+- **Techo térmico revisado**: SoC máx ≤82 °C en soak de 60 min (`soak_summary.py` por defecto `--max-temp 82 --alarm-temp 82`). Trips kernel: 70/85 pasivos, 115 crítico. El calor lo manda GPU/overdraw (partículas, transparencias, resolución) más que la CPU; 10–20 min para estabilizar.
 
 | Métrica | Objetivo | Límite duro |
 |---|---|---|
@@ -100,8 +100,10 @@ sh r36s-soak.sh -p love.aarch64 -d 3600 -i 5 -o /storage/soak-love.csv
 
 # En el PC: resumen + evaluación de presupuesto (rc 0 ok, 1 violaciones, 2 CSV inválido)
 python scripts/soak_summary.py soak-love.csv
-python scripts/soak_summary.py soak-love.csv --max-temp 70 --alarm-temp 75 --max-rss-mb 256 --max-current 1.2 --max-cpu-cores 2.5
+python scripts/soak_summary.py soak-love.csv --max-temp 82 --alarm-temp 82 --max-rss-mb 256 --max-current 1.2 --max-cpu-cores 2.5
 ```
+
+El resumen imprime también `Energia: X Ah / Y Wh` (integración por trapecio de corriente/tensión; válido para descargas continuas en descarga). Guardia de baja tensión en `r36s-soak.sh`: en descarga, si `voltage_avg < 3.30 V` escribe `pid=lowbat` y termina con código 4. Para soaks de capacidad, cargar al 100 %, desconectar cargador, confirmar `status=Discharging` y corriente negativa, y no recargar durante la prueba.
 
 Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c,gpu_c,current_a,voltage_v`. Si el proceso desaparece se escribe una fila `dead` y el resumen falla.
 
@@ -139,6 +141,8 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
 5. **Validar en consola**: F1 (runtime, mando, audio, save, salida) y soak de 60 min con `scripts/r36s-soak.sh` + `scripts/soak_summary.py`.
 6. **Empaquetar** como puerto PortMaster (`port.json` v2 + lanzador + carpeta) y probar arranque desde ES.
 
+Referencia concreta en curso: `docs/guides/roguelike-s1-handoff.md` (roguelike de acción S1: decisión, presupuesto, protocolo de soak y checklist de sesión nueva).
+
 ## 7. Estado de validación
 
 - **F1 (consola)**: ✅ ejecutado el 2026-12-21 por SSH (lanzando los puertos directamente con fullscreen vía `pm_platform_helper`, sin pulsar A en ES). Resultados en `docs/scorecards/f1-stack-probe.md`:
@@ -148,4 +152,6 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
   - Consumo en descarga: reposo ~0.73–0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.88 A (presupuesto ≤1.2 A). Capacidad real medida 2026-12-23: **≈1.19 Ah / 4.33 Wh de 100 % a 3.30 V** (~36 % de diseño; ≈1.4 h a 0.85 A); el gauge de % no es fiable (cortó al 71 %). Sustituir celda para sesiones largas.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
-- **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 82 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C, validar cada juego con soak ≤82 °C) y acción 2D densa derivada a S3. Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.
+- **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 82 °C; S2 rechazado con `_draw()` y MultiMesh para gameplay denso (hasta 85.4 °C) → alcance S2 restringido a UI/contenido/turnos/lógica ligera, con escena UI+assets validada 60 min (máx 81.5 °C) y acción 2D densa derivada a S3. S3 PS1-style 60 min ✅ (máx 79.2 °C). Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.
+- **Web y Vania Slice (2026-12-23)**: `games/castlevania-slice/` (S1, 28 tests) validado en PC y R36S; spike **love.js 11.5** con Chrome headless a 60 fps (GLES2/WebGL1) sobre el mismo `.love`; pendientes web: audio/fullscreen tras gesto, gamepad real, táctil/móvil y carga densa (`docs/guides/web-lovejs-spike.md`).
+- **Roguelike de acción (Dead Cells-like)**: decisión **S1 LÖVE 11.5** (web es para otros títulos). Arranque y presupuesto en `docs/guides/roguelike-s1-handoff.md`.

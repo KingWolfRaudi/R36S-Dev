@@ -8,7 +8,10 @@ Biblioteca de desarrollo, herramientas y documentación para la consola **R36S**
 - **D1 completado** sobre ROCKNIX 20261201: panel, SSH, GPU, audio, mando, zram, Moonlight+Sunshine, PortMaster, PS1/PSP, carga.
 - **Fase B**: fork ROCKNIX (`KingWolfRaudi/RocknixR36S`) compilando en GitHub Actions; pendiente capa de personalización (panel4, zram, binarios propios).
 - **Stack nativo v1 (F2 + F1 completo)**: 3 stacks por estilo/alcance — S1 LÖVE 11.5, S2 Godot 3.6+FRT, S3 Rust+SDL2+GLES 3.2 — con contrato común `R36S-Target v1`, plantillas en `templates/`, telemetría de soak en `scripts/`. **F1 cerrado** en consola (2026-12-21): S1/S2/S3 arrancan, renderizan a 60 fps, pasan soak corto, pruebas físicas de movimiento/audio/puntos/salida OK y consumo medido en descarga (~0.84 A S1, ~0.86 A S2, ~0.77 A S3; reposo ~0.77 A). S2 confirmado con `frt_3.6`; corregido eje Y invertido en S3. Detalle en `docs/scorecards/f1-stack-probe.md`.
-- **F3 (calibración) cerrado (2026-12-21)**: techo térmico revisado a SoC ≤82 °C en soak de 60 min (trips kernel 70/85 pasivos, 115 crítico); S1 (200+500) y S3 (20 736 triángulos) cumplen con 60 min (máx 77.3 y 79.6 °C); S2 rechazado con `_draw()` inmediato y con MultiMesh pesado (hasta 85.4 °C) → **S2 restringido a UI/contenido/turnos/lógica ligera** y acción 2D densa derivada a S3; versiones/SHAs congelados. Detalle en `docs/scorecards/f3-calibration.md`.
+- **F3 (calibración) cerrado (2026-12-21, techo 82 °C aceptado el 2026-12-23)**: techo térmico revisado a SoC ≤82 °C en soak de 60 min (trips kernel 70/85 pasivos, 115 crítico); S1 (200+500) y S3 (20 736 triángulos) cumplen con 60 min (máx 77.3 y 79.6 °C); S2 rechazado con `_draw()` inmediato y con MultiMesh pesado (hasta 85.4 °C) → **S2 restringido a UI/contenido/turnos/lógica ligera** y acción 2D densa derivada a S3; versiones/SHAs congelados. Opcionales completados (2026-12-23): S2 UI con assets importados 60 min ✅ (máx 81.5 °C), S3 perfil PS1-style 30 fps 60 min ✅ (32 928 tris, 138 draws, máx 79.2 °C), S3 144 draws a 60 fps ✅, audio S3 confirmado ✅, guardia de tensión 3.30 V validada ✅. Detalle en `docs/scorecards/f3-calibration.md`.
+- [Batería (medido 2026-12-23)](docs/scorecards/f3-calibration.md): **≈1.19 Ah / 4.33 Wh útiles de 100 % a 3.30 V (~36 % de 3.4 Ah de diseño)**; ~1.4 h a 0.85 A; el gauge de % no es fiable (cortó al 71 %), usar tensión bajo carga ≈3.3 V o la guardia de `r36s-soak.sh`; sustituir celda para sesiones largas.
+- **S1 Vania Slice + web**: vertical slice Castlevania-like probado en PC y R36S (60 fps con cap explícito, 2 salas + meta, 28 tests). Spike web con **love.js 11.5** ejecutó el mismo `.love` sin cambios a 60 fps (GLES2/WebGL1, `docs/guides/web-lovejs-spike.md`); audio/fullscreen tras gesto, gamepad real, táctil y carga densa pendientes de validar para web.
+- **Decisión roguelike de acción (Dead Cells-like, 2026-12-23)**: **S1 LÖVE 11.5**, porque la web es para otros títulos y S1 ya cubre acción 2D con 200 entidades + 500 partículas (máx 77.3 °C). S2 descartado para acción en tiempo real; S3 solo si el slice supera presupuesto. Guía de arranque en `docs/guides/roguelike-s1-handoff.md`.
 - ArcherOS descartada.
 
 ## Estructura
@@ -22,7 +25,7 @@ packaging/systemd/        # unidad systemd del agente (modo dedicado)
 docs/hardware/            # hallazgos de bring-up (panel, ...)
 docs/guides/              # Sunshine+Moonlight, gamepad agent, stacks de juego nativo
 docs/adr/                 # decisiones de arquitectura (stack nativo v1)
-docs/scorecards/          # resultados D1/F0, F1 (pendiente)
+docs/scorecards/          # resultados D1/F0, F1, F3 (calibración, térmica y batería)
 assets/overlays/          # DTBO verificados (panel r36s-panel4)
 templates/                # plantillas de juego: love-game (S1), godot3-game (S2), native-rust (S3)
 games/                    # juegos: castlevania-slice (vertical slice 2D acción, S1 LÖVE 11.5)
@@ -39,10 +42,12 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [Agente gamepad por red (UDP)](docs/guides/gamepad-agent.md): protocolo, keymap, build, uso y resultados de pruebas.
 - [ADR 0001 — Stack nativo R36S](docs/adr/0001-stack-nativo-r36s.md): decisión, contrato `R36S-Target v1`, presupuestos y alternativas descartadas.
 - [Guía de stacks de juego nativo](docs/guides/native-game-stacks.md): selector por estilo/alcance, reglas por stack, soak y arranque de un juego.
+- [Handoff roguelike de acción S1 (Dead Cells-like)](docs/guides/roguelike-s1-handoff.md): decisión, presupuesto, checklist de vertical slice y cómo continuar en una sesión nueva.
 - [Plantillas de juego](templates/README.md): S1 LÖVE, S2 Godot 3.6/FRT, S3 Rust nativo + telemetría.
 - [Vania Slice — vertical slice Castlevania-like (S1)](games/castlevania-slice/README.md): jugador (correr/saltar/latigazo), 2 salas enlazadas, enemigos, pinchos, meta, guardado, input portable, probe y 28 tests puros.
 - [Spike web S1 con love.js 11.5](docs/guides/web-lovejs-spike.md): Vania Slice en Chrome headless a 60 fps (GLES2/WebGL1), 2 salas y meta en 10.44 s; límites y pendientes web.
 - [F1 — Probe de runtimes](docs/scorecards/f1-stack-probe.md): resultados en consola de S1/S2/S3 + datos en `docs/scorecards/f1-data/`.
+- [F3 — Calibración térmica y capacidad real de batería](docs/scorecards/f3-calibration.md): soaks de 60 min por stack, techo 82 °C, opcionales y medición de ~1.19 Ah útiles; datos en `docs/scorecards/f3-data/`.
 
 ## Build rápido (WSL Ubuntu)
 

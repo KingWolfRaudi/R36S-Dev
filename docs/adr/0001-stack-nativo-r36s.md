@@ -64,7 +64,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 
 1. ¿3D en tiempo real o port de motor C/C++? → **S3**.
 2. ¿3D low-poly por turnos/isométrico simple? → **S2**.
-3. ¿2D con mucho contenido, UI rica, escenas/animación complejas o mapas grandes? → **S2**.
+3. ¿2D con mucho contenido, UI rica, escenas/animación complejas o mapas grandes **y poca lógica activa por frame**? → **S2** (alcance restringido F3; acción 2D densa con decenas de entidades actualizadas por frame → S3).
 4. ¿2D con HUD/menús simples y alcance acotado? → **S1**.
 5. En todos: vertical slice primero; si no cabe en presupuesto tras recortar → escalar de stack con medición.
 
@@ -91,6 +91,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 - **Versiones congeladas F3**: LÖVE 11.5, Godot 3.6.stable, `frt_3.6.squashfs` (`0907fdda…`), SDL2 2.32.10, sdl2 0.39/glow 0.18/glam 0.34; detalle y SHAs en `docs/scorecards/f3-calibration.md`.
 - **Cierre F3 (2026-12-21) y opcionales completados (2026-12-23)**: S2 = UI/contenido/turnos con poca lógica por frame (escena UI con assets importados: 60 min en descarga, CPU 0.38 núcleos, RSS 152 MB, SoC máx 81.5 °C ✅ con techo 82); S3 PS1-style (32 928 triángulos, 138 draws, 30 fps): 60 min en descarga, CPU 0.23 núcleos, RSS 58 MB, SoC máx 79.2 °C ✅; S3 144 draw calls a 60 fps ✅; audio SDL2/PipeWire audible al pulsar A confirmado por el usuario ✅; guardia de baja tensión 3.30 V validada en real (cortó a los 38 min del primer intento S3) ✅. Capacidad real de batería medida (2026-12-23): **≈1.19 Ah / 4.33 Wh de 100 % a 3.30 V en carga** (~1.22–1.25 Ah hasta corte; **~36 % de los 3.4 Ah de diseño**), gauge de % no fiable (cortó al 71 %), autonomía ≈1.4 h a 0.85 A → valorar sustituir celda para sesiones largas.
 - **Revisión**: al cerrar F3, y si ROCKNIX cambia de kernel/driver o aparece Godot 4 con soporte ligero real en RK3326.
+- **Web y roguelike (decisión 2026-12-23)**: la web queda para otros títulos del catálogo, no es requisito del roguelike de acción Dead Cells-like → se elige **S1 LÖVE 11.5** (ya validado para acción 2D moderada; presupuesto ≤~150 entidades / ≤~300 partículas con margen bajo el estrés 200+500). Spike web S1 con **love.js 11.5** (2dengine): Vania Slice corrió a 60 fps (GLES2/WebGL1) sin cambios de código; límites pendientes: audio/fullscreen tras gesto, gamepad/táctil y carga densa (sin LuaJIT). S2 descartado para acción en tiempo real; S3 solo si el slice roguelike no cabe en S1 tras recortes. Handoff en `docs/guides/roguelike-s1-handoff.md`.
 
 ## Presupuestos: naturaleza de los números
 

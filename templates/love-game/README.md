@@ -2,7 +2,7 @@
 
 Base para juegos 2D de la R36S con LÖVE 11.5 y el runtime compartido `love_11.5` de PortMaster. Sin assets externos: dibuja y genera audio en runtime.
 
-**Estado F1 (2026-12-21): ✅ validada en consola** — GLES 3.2 `Mali-G31`, 640×480 vsync, 60 fps, `r36s_Gamepad` reconocido como GameController SDL, audio source sonando, save persistente, soak 45 s: 0.24 núcleos, 70 MB RSS, 63.3 °C máx. Pendiente: pulsación física (mover, recoger, oír el tono, Fn+Start).
+**Estado: ✅ validada en F1 (2026-12-21) y F3 (2026-12-23)** — GLES 3.2 `Mali-G31`, 640×480 vsync, 60 fps, `r36s_Gamepad` reconocido como GameController SDL, audio audible, save persistente, soak 45 s: 0.24 núcleos, 70 MB RSS, 63.3 °C máx; soak de 60 min con escena de estrés: SoC máx 77.3 °C (techo 82 °C). Prueba física completa (mover, recoger, oír el tono, Fn+Start) OK.
 
 ## Estructura
 
@@ -53,10 +53,11 @@ lua tests/test_util.lua
 - Salida: Fn+Start; en PC `Esc`. `love.quit` persiste el save.
 - Guardado: `$XDG_DATA_HOME/love/r36s_love_template/save.txt` (en consola `conf/love/r36s_love_template/save.txt`), escritura tmp + rename, formato `clave=valor` idéntico a S3.
 
-## F1 — pendiente físico (validado en runtime el 2026-12-21)
+## F1/F3 — resultados
 
 - ✅ Arranque real con runtime `love_11.5` en ROCKNIX 20261201 bajo Sway (fullscreen vía `pm_platform_helper`).
 - ✅ Mapeo SDL real del `r36s_Gamepad`: reconocido como GameController (`guid=19003982010000008811000088010000`), `a:b1,b:b0,x:b2,y:b3,start:b9,back:b8,guide:b10`, dpad `b13..b16`, stick `a0/a1`.
-- ✅ Audio: fuente de 880 Hz reproducida (`audio_beep_playing=true`); audibilidad física pendiente.
+- ✅ Audio: fuente de 880 Hz reproducida (`audio_beep_playing=true`); audible confirmado en la prueba física.
 - ✅ Save en `conf/love/r36s_love_template/` y soak corto (0.24 núcleos, 70 MB RSS, 63.3 °C máx).
 - ✅ Prueba física (usuario): movimiento con cruceta y stick, tono audible al recoger, puntos y save (`best=29`), Fn+Start vuelve a ES. Consumo en juego ~0.84 A. Calibración cruda no necesaria (SDL reconoce el mando como GameController).
+- ✅ F3: probe 15 s 60 fps con 200+500; soak de 60 min SoC máx 77.3 °C (máx GPU 75.4 °C), 0.39 núcleos, 70 MB RSS ✅ con techo 82 °C.

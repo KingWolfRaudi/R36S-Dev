@@ -4,16 +4,16 @@ Una plantilla por stack de `docs/guides/native-game-stacks.md`. Las tres compart
 
 | Stack | Plantilla | Estado |
 |---|---|---|
-| **S1** LÖVE 11.5 (2D ligero/retro) | `love-game/` | ✅ F1 completo (runtime + prueba física: movimiento, audio, puntos, Fn+Start) |
-| **S2** Godot 3.6 GLES2 + FRT (2D con contenido / 3D low-poly) | `godot3-game/` | ✅ F1 completo con `frt_3.6` (runtime + prueba física: gptokeyb, audio, puntos, Select) |
-| **S3** Rust + SDL2 + GLES 3.2 (3D / techo alto) | `native-rust/` | ✅ F1 completo (runtime + prueba física; eje Y corregido; 16 tests) |
+| **S1** LÖVE 11.5 (2D ligero/retro) | `love-game/` | ✅ F1 completo + F3 cerrado (soak 60 min máx 77.3 °C); prueba física OK |
+| **S2** Godot 3.6 GLES2 + FRT (UI/contenido/turnos/lógica ligera; 3D low-poly por turnos) | `godot3-game/` | ✅ F1 completo con `frt_3.6` + F3: alcance restringido, UI+assets 60 min máx 81.5 °C |
+| **S3** Rust + SDL2 + GLES 3.2 (3D / acción 2D densa / techo alto) | `native-rust/` | ✅ F1 completo + F3: PS1-style 60 min máx 79.2 °C, audio confirmado, 16 tests |
 
-Resultados y evidencias: `docs/scorecards/f1-stack-probe.md` y `docs/scorecards/f1-data/`.
+Resultados y evidencias: `docs/scorecards/f1-stack-probe.md`, `docs/scorecards/f3-calibration.md` y `docs/scorecards/*-data/`.
 
 ## Verificación local
 
 ```bash
-python -m unittest discover -s scripts/tests -v   # soak_summary: 7 tests
+python -m unittest discover -s scripts/tests -v   # soak_summary: 11 tests
 python scripts/validate_templates.py              # manifiestos, items, LF, shebangs
 sh -n scripts/r36s-soak.sh
 

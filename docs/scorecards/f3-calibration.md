@@ -29,7 +29,7 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 | **S2 Godot** | 60 ent. + 150 part. `_draw()` | 283 s (apagón) ❌ | 1.02 núc. | 174.4 / 178.1 MB | 82.4 / **85.0 °C** | 80.8 / **83.5 °C** | 1.07 A (pico 1.23) | ❌ rechazado |
 | **S2 Godot** | 30 ent. + 75 part. `_draw()` | ~95 s (abortado) ❌ | 0.65–0.72 núc. | 170.7 MB | ~83.8 °C a los 90 s | ~82.3 °C | +0.4–0.5 A (carga) | ❌ rechazado; tendencia a >84 °C |
 | **S2 Godot** | 60 ent. + 150 part. `MultiMeshInstance2D` | 80 s (abortado) ❌ | **0.88 núc.** | 151.8 MB | 81.2 → **85.4 °C** (máx a los 30 s) | 81.9 / 82.7 °C | +0.45 A (carga) | ❌ rechazado; toca el trip pasivo de 85 °C |
-| **S2 Godot** | 20 ent. + 50 part. `MultiMeshInstance2D` | 80 s (abortado) ❌ | **0.58 núc.** | 151.5 MB | 80.4 → **83.5 °C** (desde 64.6 °C en reposo) | 79.2 / 80.8 °C | +0.48 A (carga) | ❌ rechazado con cargador; pendiente repetir en descarga si se quiere presupuesto S2 más alto |
+| **S2 Godot** | 20 ent. + 50 part. `MultiMeshInstance2D` | 80 s (abortado) ❌ | **0.58 núc.** | 151.5 MB | 80.4 → **83.5 °C** (desde 64.6 °C en reposo) | 79.2 / 80.8 °C | +0.48 A (carga) | ❌ rechazado con cargador; no repetido en descarga; el presupuesto S2 se validó con la escena UI ligera en descarga (máx 81.5 °C) |
 | **S3 Rust** | 1728 cubos / 20 736 tris | 3594 s ✅ | 0.13 núc. | 51.0 / 51.0 MB | 75.7 / **79.6 °C** | 75.0 / **78.1 °C** | +0.53 A (cargando) | ✅ pasa revisado con margen 0.4 °C; vigilar en juego real |
 
 ### S1 LÖVE · `R36S_STRESS=1` (200 + 500) — 60 min completado
@@ -83,10 +83,10 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 - [x] Soak 60 min S1 → ✅ con techo revisado 82 °C (rechazado con el inicial 70/75).
 - [x] Soak 60 min S3 → ✅ con techo revisado 82 °C (margen 2.4 °C).
 - [x] S2 `_draw()` inmediato (60+150, 30+75) y MultiMesh (60+150, 20+50) → ❌ rechazados térmicamente con cargador; alcance S2 restringido a UI/contenido/lógica ligera; acción 2D densa → S3.
-- [x] `soak_summary.py` con techo revisado (82 °C) y tests (8/8).
+- [x] `soak_summary.py` con techo revisado (82 °C) y tests (8/8 en el cierre; 11/11 actuales con `lowbat` e integración Ah/Wh).
 - [x] Versiones/SHAs congelados (tabla de arriba).
 - [x] Presupuestos definitivos de S2 en ADR/guía según la restricción de alcance (decisión aceptada 2026-12-21).
-- **F3 cerrado**. Mejoras opcionales no bloqueantes: medir S3 con más draw calls; soak S2 ligero en descarga si se quisiera subir su techo.
+- **F3 cerrado**. Opcionales completados 2026-12-22/23 en la sección siguiente (S2 UI, S3 PS1-style/multi-draw/audio, guardia de tensión y capacidad real de batería).
 
 ---
 

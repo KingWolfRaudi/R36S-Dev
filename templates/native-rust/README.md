@@ -2,7 +2,7 @@
 
 Base para 3D real/low-poly en tiempo real, 2D denso y ports nativos. Binario propio (sin runtime compartido), enlazado contra la **SDL2 del sistema** (ROCKNIX trae SDL2 2.32.10 con Wayland/ALSA/GLES) y contexto **GLES 3.2** explícito (EGL/Wayland en la R36S; no hay OpenGL de escritorio en `libmali`).
 
-Estado F1 (2026-12-21): ✅ validado en consola — GLES 3.2 `Mali-G31`, `GameController` `r36s_Gamepad`, ~60 fps con vsync, save atómico, soak 30 s: 0.12 núcleos, 46 MB RSS, 60 °C máx.
+Estado: ✅ validado en F1 (2026-12-21) y F3 (2026-12-23) — GLES 3.2 `Mali-G31`, `GameController` `r36s_Gamepad`, ~60 fps con vsync (cap explícito), audio SDL2→PipeWire audible, save atómico, soak 30 s: 0.12 núcleos, 46 MB RSS, 60 °C máx; perfil PS1-style 60 min en descarga: SoC máx 79.2 °C (techo 82 °C).
 
 ## Estructura
 
@@ -62,9 +62,10 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
   - `R36S_STRESS_DRAWS=N` (1..256) reparte los vértices en N draw calls (cada cubo = 36 vértices).
   - `R36S_STRESS_FPS=N` (5..120) fija el cap de frames (por defecto 60; 30 para el perfil 3D real/PS1-style).
   - Medido en ROCKNIX nightly 20261221 (cargador desconectado, 97 %): 12³/1 draw → 59.3 fps (cap 60); 12³/144 draws → 59.3 fps; **14³ (2744 cubos, 32 928 triángulos, 138 draws) a 30 fps → 29.9 fps** ✅ perfil PS1-style.
-  - Soak 60 min de la versión anterior en ROCKNIX 20261201: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅ con techo 82 °C (con cargador). Soak del perfil PS1-style en curso.
+  - Soak 60 min de 12³/1 draw en ROCKNIX 20261201: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅ con techo 82 °C (con cargador).
+  - **Soak 60 min del perfil PS1-style (14³ = 2744 cubos, 32 928 triángulos, 138 draws, cap 30 fps) en ROCKNIX nightly 20261223, descarga**: 29.9 fps, CPU 0.23 núcleos, RSS 58 MB, corriente avg 0.877 A, SoC avg 76.6 / máx **79.2 °C** ✅ (0 muestras >80 °C). Detalle en `docs/scorecards/f3-calibration.md`.
 
-## Presupuesto S3 (provisional, calibrar en F3)
+## Presupuesto S3 (calibrado en F3)
 
 | Perfil | FPS | Resolución | Límites iniciales |
 |---|---|---|---|
@@ -72,11 +73,11 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
 | 3D low-poly | 60 | 640×480 o 480×360 interno | ≤~25k triángulos/frame, ≤~150 draw calls, 1 luz direccional por vértices, sin sombras en tiempo real |
 | 3D real/PS1-style | 30 bloqueados | 320×240–480×360 interno | ≤~40k triángulos/frame, ≤~200 draw calls, luz horneada/vertex color, sin postproceso |
 
-Común: RSS ≤256 MB duro, CPU ≤2.5 núcleos en 3D, SoC ≤70 °C (alarma 75 °C), corriente ≤1.2 A. GPU tile-based: evitar overdraw, transparencias apiladas, MSAA y postproceso.
+Común: RSS ≤256 MB duro, CPU ≤2.5 núcleos en 3D, **SoC ≤82 °C en soak de 60 min** (alarma >82 °C), corriente ≤1.2 A. GPU tile-based: evitar overdraw, transparencias apiladas, MSAA y postproceso.
 
-## F1 — resultados y pendientes
+## F1/F3 — resultados
 
 - ✅ Validado: contexto GLES 3.2 real bajo Sway, `Mali-G31`, `r36s_Gamepad` reconocido con mapping del CFW, 59.9 fps medios en probe de 12 s (719 frames), save atómico (`launches`), fullscreen vía `pm_platform_helper`, soak 30 s dentro de presupuesto.
 - ✅ Prueba física (usuario): movimiento con cruceta y stick izquierdo correcto en X e Y (tras corregir el eje Y con `ndc_delta` + tests), Fn+Start sale a EmulationStation. Consumo en juego ~0.76–0.78 A.
-- ✅ Audio SDL2→PipeWire operativo (`AUDIO=driver:pulseaudio … queued=true`); audible al pulsar A pendiente de confirmación física.
-- ⚠️ Pendiente: soak de 60 min del perfil PS1-style (en curso) y confirmación auditiva del beep con A.
+- ✅ Audio SDL2→PipeWire operativo (`AUDIO=driver:pulseaudio … queued=true`); **audible al pulsar A confirmado físicamente por el usuario (2026-12-23)**.
+- ✅ F3: 144 draw calls a 60 fps → 59.3 fps; perfil PS1-style 60 min ✅ (máx 79.2 °C); 16 tests de lib (`cargo test --lib --no-default-features --locked`).

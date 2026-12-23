@@ -1,6 +1,6 @@
 # Vania Slice — vertical slice 2D de acción tipo Castlevania (S1 LÖVE 11.5)
 
-Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Steam Deck, Android/iOS y web (love.js a evaluar). Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado de forma entera y centrado en cualquier ventana.
+Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Steam Deck, Android/iOS; web evaluada con love.js (el roguelike de acción no la requiere, ver `docs/guides/roguelike-s1-handoff.md`). Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado de forma entera y centrado en cualquier ventana. Ficha de stack y presupuesto: [`STACK.md`](STACK.md).
 
 ## Estado
 
@@ -12,7 +12,7 @@ Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Ste
 - **Probado en R36S (ROCKNIX nightly 20261223, runtime `love_11.5`)**: `OpenGL ES 3.2 Mali-G31`, 640×480 `scale=2 offset=0,0`, `r36s_Gamepad` como GameController, autoplay cruzó a Capilla y llegó a meta; `fps=60` con el cap explícito (solo vsync dejaba ~73 fps en nightly), screenshot verificado, save `best_time=10.10 runs=3`. Requirió extraer `PortMaster.zip` de fábrica a `/storage/roms/ports/` y copiar `/usr/config/PortMaster/control.txt`+`mapper.txt` (la imagen nightly viene sin PortMaster instalado).
 - **Spike web con love.js 11.5 (Chrome headless + SwiftShader)**: `vaniaslice.love` (13.7 KB) corre a **60 fps**, renderer `OpenGL ES 2.0 (WebGL 1.0)`, autoplay completó las 2 salas y la meta en 10.44 s, screenshot verificado (`docs/guides/web-lovejs-spike.md`). Pendiente en web: audio tras gesto de usuario, gamepad real, táctil y rendimiento con carga densa.
 - Cap de frame explícito en `love.update` (inicio-a-inicio, 1/60 s) para no depender solo de vsync.
-- Pendiente: assets pixel-art y música reales, remapeo de controles, táctil móvil, prueba física en consola, decisión Castlevania lineal vs metroidvania.
+- Pendiente: assets pixel-art y música reales, remapeo de controles, táctil móvil, prueba física jugable en consola con el mando (el probe/autoplay por SSH ya pasó), decisión Castlevania lineal vs metroidvania.
 
 ## Estructura
 
@@ -68,13 +68,15 @@ Probe: flags `--probe`, `--probe-secs N` (2–300, def. 5), `--autoplay`; equiva
 - Input centralizado en acciones (`src/input.lua`): añadir bindings/teclado/táctil no toca la lógica.
 - PC/Steam Deck: LÖVE 11.5 x86_64 nativo (`love vaniaslice/gamedata`), sin cambios de código.
 - Android/iOS: runtime oficial LÖVE 11.5; falta empaquetado y controles táctiles.
-- Web: pendiente spike `love.js` (paridad de audio/input/rendimiento); si no convence, evaluar Godot 4 vía F4 o dejar web fuera del primer juego.
+- Web: spike `love.js 11.5` (2dengine) ✅ — el mismo `.love` corre a 60 fps con renderer GLES2/WebGL1, autoplay completó las 2 salas y la meta en 10.44 s (`docs/guides/web-lovejs-spike.md`). Sin cambios de código; pendientes antes de prometer web: audio/fullscreen tras gesto, gamepad real, táctil/móvil y carga densa (sin LuaJIT). Godot 4 (F4) sigue como alternativa no bloqueante si web/metroidvania pesa mucho.
 - No hay código específico de R36S en la lógica; `Vania Slice.sh` y `conf.lua` (640×480, identity) son la capa de plataforma.
 
 ## Próximos pasos
 
-1. Probar en consola (`Vania Slice.sh` en `/storage/roms/ports/`) con probe/autoplay y soak 60 min.
-2. Pipeline de assets real (Aseprite → PNG/atlas, Tiled/LDtk o `rooms.lua` ampliado, música OGG).
+1. Pipeline de assets real (Aseprite → PNG/atlas, Tiled/LDtk o `rooms.lua` ampliado, música OGG).
+2. Prueba física jugable en consola con mando real y soak de 60 min del juego final (presupuesto S1 ≤82 °C).
 3. Decidir alcance: Castlevania lineal (fases) vs metroidvania (mapa, habilidades, puertas con requisito, mapa UI) — `rooms.lua` ya soporta salas enlazadas.
-4. Remapeo de controles y glifos por plataforma; táctil en móvil.
-5. Spike love.js; F4 Godot 4 no bloqueante como alternativa si web/metroidvania pesa mucho.
+4. Remapeo de controles y glifos por plataforma; táctil en móvil si se apunta a Android/iOS.
+5. Web opcional: validar audio tras gesto, gamepad real, táctil/móvil y carga densa con love.js si se quiere este título en navegador.
+
+Referencia para el roguelike de acción S1: `docs/guides/native-game-stacks.md` y `docs/guides/roguelike-s1-handoff.md`.

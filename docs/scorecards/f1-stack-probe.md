@@ -82,14 +82,15 @@ Medido con `current_avg` de `/sys/class/power_supply/battery` con `status=Discha
 
 - Estimación orientativa con 3.38 Ah: ~4.4 h en reposo, ~4.0 h en S1, ~3.9 h en S2, ~4.4 h en S3 (escena mínima). Holgadamente por debajo del presupuesto de 1.2 A.
 - **Cuidado con el gauge**: justo tras cargar/completa (`status=Not charging`, 93–94 %, 4.19 V) `current_avg` marcaba +5–40 mA y no era fiable; en descarga real (`Discharging`) reporta bien (negativo). Las pruebas de consumo deben hacerse en descarga.
-- Salud de batería leída: `charge_full=3380 mAh` / `charge_full_design=3400 mAh` → **99.4 %**.
+- Salud de batería leída: `charge_full=3380 mAh` / `charge_full_design=3400 mAh` → **99.4 % nominal** (el gauge no refleja la degradación; medición real 2026-12-23: **≈1.19 Ah útiles, ~36 % de diseño**, ver `f3-calibration.md`).
 
-## Pendiente (F3 y extras)
+## Pendiente (extras no bloqueantes)
 
-- [ ] Soak de 60 min por stack y escenas de calibración 3D/2D densa (F3).
-- [ ] S2 con assets importados (texturas/audio) y PCK más grande.
-- [ ] S3: audio SDL2/PipeWire (la plantilla aún no reproduce audio).
-- [ ] Latencia de input extremo a extremo.
+- [x] Soak de 60 min por stack y escenas de calibración 3D/2D densa (F3, ver `f3-calibration.md`).
+- [x] S2 con assets importados (texturas/audio): `tile.png` + `click.wav` en PCK y soak UI 60 min ✅.
+- [x] S3: audio SDL2/PipeWire (beep confirmado audible por el usuario ✅).
+- [ ] Latencia de input extremo a extremo (no medida; no bloquea stacks ni juegos).
+- [ ] Push de commits locales (bloqueado por credenciales; el usuario lo hará desde GitHub Desktop).
 
 ## Criterios de aceptación — veredicto
 
@@ -97,4 +98,4 @@ Medido con `current_avg` de `/sys/class/power_supply/battery` con `status=Discha
 - **S2**: `frt_3.6` arranca, renderiza GLES2 a 60 fps, mando por gptokeyb, audio, save y salida con Select verificados físicamente; soak dentro de presupuesto → ✅ **confirmado** (se mantiene `frt_3.5.2` como fallback documentado).
 - **S3**: GLES 3.2 real bajo Sway, GameController reconocido, ~60 fps con vsync, movimiento stick/cruceta (Y corregido y re-probado), Fn+Start, save, soak más ligero → ✅ **confirmado**.
 - **F1**: ✅ cerrado (runtime + pruebas físicas + consumo en descarga).
-- **F3**: pendiente de soak de 60 min y escenas de calibración 3D/2D densa.
+- **F3**: ✅ **cerrado** — ver `docs/scorecards/f3-calibration.md` (techo 82 °C, opcionales, capacidad real de batería).
