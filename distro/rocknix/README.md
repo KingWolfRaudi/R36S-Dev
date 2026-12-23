@@ -30,7 +30,15 @@ emulación/PortMaster/Moonlight.
      `projects/ROCKNIX/devices/RK3326/filesystem/usr/bin/r36s-pad-agent` (dentro del squashfs RO).
    - No se habilita servicio por defecto (modo dedicado entraría en conflicto con ES).
      Para usarlo: `/usr/bin/r36s-pad-agent --host <IP>` o crear unidad apuntando a `/usr/bin/...`.
-4. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
+4. **Updater OTA propio**: se hornea `files/rocknix-update` en
+   `devices/RK3326/filesystem/usr/bin/rocknix-update` (sustituye al de upstream) y se añade
+   `files/release-r36s.yml` como `.github/workflows/release-r36s.yml` en el fork.
+   - Las actualizaciones se buscan **solo** en GitHub Releases de `KingWolfRaudi/RocknixR36S`
+     (assets `ROCKNIX-RK3326.aarch64-<YYYYMMDD>.tar` + `.sha256`); se acabó el aviso de
+     `update.rocknix.org`. Detalle y pruebas en `docs/guides/ota-updates.md`.
+   - El workflow `Release R36S update` se dispara al completar `Build` (o a mano con `run_id`)
+     y publica el `.tar` + `.sha256` como release.
+5. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
    PortMaster, RetroArch, ES, red. `ZRAM_COMPRESSION_ALGO="lz4"` ya estaba.
 
 ## Uso

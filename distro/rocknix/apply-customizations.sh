@@ -60,6 +60,21 @@ if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
     ls -la "$DEV/filesystem/usr/bin/r36s-pad-agent"
 fi
 
+echo "== 4) updater OTA propio (GitHub Releases de KingWolfRaudi/RocknixR36S) =="
+mkdir -p "$DEV/filesystem/usr/bin"
+cp "$HERE/files/rocknix-update" "$DEV/filesystem/usr/bin/rocknix-update"
+chmod 755 "$DEV/filesystem/usr/bin/rocknix-update"
+ls -la "$DEV/filesystem/usr/bin/rocknix-update"
+
+echo "== 5) workflow de release OTA en el fork =="
+mkdir -p "$FORK_DIR/.github/workflows"
+cp "$HERE/files/release-r36s.yml" "$FORK_DIR/.github/workflows/release-r36s.yml"
+ls -la "$FORK_DIR/.github/workflows/release-r36s.yml"
+
 echo
 echo "Hecho. Revisa el diff en $FORK_DIR:"
+echo "  cd \"$FORK_DIR\" && git status"
+echo "  # asegurar bit ejecutable en el indice:"
+echo "  git update-index --chmod=+x projects/ROCKNIX/devices/RK3326/filesystem/usr/bin/rocknix-update"
+echo "Nota: tras commitear, revisa el diff en $FORK_DIR:"
 echo "  cd \"$FORK_DIR\" && git status && git diff"

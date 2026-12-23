@@ -1,0 +1,82 @@
+name: Release R36S update
+
+# Publica el .tar de actualizacion OTA (y su .sha256) como GitHub Release del fork
+# cuando termina el workflow "Build" (o manualmente indicando run_id).
+# El updater propio (distro/rocknix/files/rocknix-update) lee estas releases.
+
+on:
+  workflow_run:
+    workflows: ["Build"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: "ID del run de Build con el artifact ROCKNIX-update-RK3326-*"
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+jobs:
+  publish-update:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.head_branch == 'next')
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Resolve build run id
+        id: run
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "id=${{ inputs.run_id }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "id=${{ github.event.workflow_run.id }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Download update artifact from Build run
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ steps.run.outputs.id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: ROCKNIX-update-RK3326-*
+          path: artifacts
+          merge-multiple: true
+
+      - name: Resolve version
+        id: ver
+        run: |
+          set -euo pipefail
+          ls -la artifacts
+          tarfile=$(ls artifacts/ROCKNIX-RK3326.aarch64-*.tar | head -n 1)
+          name=$(basename "$tarfile")
+          ver=${name#ROCKNIX-RK3326.aarch64-}
+          ver=${ver%.tar}
+          case "$ver" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]) ;;
+            *) echo "Unexpected version parsed from $name: $ver" >&2; exit 1 ;;
+          esac
+          test -f "${tarfile}.sha256"
+          echo "version=$ver" >> "$GITHUB_OUTPUT"
+          echo "Parsed update version: $ver"
+
+      - name: Publish GitHub Release (OTA)
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: r36s-ota-${{ steps.ver.outputs.version }}-run${{ steps.run.outputs.id }}
+          name: R36S-Dev OTA ${{ steps.ver.outputs.version }}
+          body: |
+            Actualización OTA de R36S-Dev (fork `KingWolfRaudi/RocknixR36S`, rama `next`).
+
+            - Versión: `${{ steps.ver.outputs.version }}`
+            - Build run: `${{ steps.run.outputs.id }}`
+
+            Instalación: EmulationStation → Ajustes → Actualizaciones (o `rocknix-update update`).
+            El `.tar` se aplica al reiniciar; se verifica su SHA-256.
+          files: |
+            artifacts/ROCKNIX-RK3326.aarch64-*.tar
+            artifacts/ROCKNIX-RK3326.aarch64-*.tar.sha256
+          fail_on_unmatched_files: true
+          make_latest: true

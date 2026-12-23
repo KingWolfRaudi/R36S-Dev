@@ -1,0 +1,201 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# R36S-Dev OTA updater: serves ROCKNIX-compatible updates from our own fork releases
+# (KingWolfRaudi/RocknixR36S) instead of update.rocknix.org.
+#
+# Interface kept compatible with ROCKNIX EmulationStation (ApiSystem):
+#   rocknix-update            download latest update into /storage/.update (applied on reboot)
+#   rocknix-update check      print available version (exit 0) or fail (exit 1)
+#   rocknix-update releases   list available versions
+#   rocknix-update YYYYMMDD   download a specific version
+#
+# Env overrides (for local testing only; ES does not set them):
+#   R36S_UPDATE_REPO, R36S_UPDATE_API_URL, R36S_UPDATE_RELEASES_FILE, R36S_UPDATE_DIR
+
+. /etc/profile
+
+REPO="${R36S_UPDATE_REPO:-KingWolfRaudi/RocknixR36S}"
+API_URL="${R36S_UPDATE_API_URL:-https://api.github.com/repos/${REPO}/releases?per_page=30}"
+UPDATE_DIR="${R36S_UPDATE_DIR:-/storage/.update}"
+PY=/usr/bin/python3
+[ -x "$PY" ] || PY=python3
+
+fetch_releases() {
+    if [ -n "${R36S_UPDATE_RELEASES_FILE:-}" ]; then
+        cat "$R36S_UPDATE_RELEASES_FILE"
+    else
+        curl -fsSL -m 25 \
+            -H 'Accept: application/vnd.github+json' \
+            -H 'User-Agent: rocknix-r36s-updater' \
+            "$API_URL"
+    fi
+}
+
+# pick_assets latest|list|<version> [wanted_version]
+#   latest -> "version<TAB>tar_url<TAB>sha256_url"
+#   list   -> versions (newest first), one per line
+#   version -> same as latest but for the requested YYYYMMDD
+pick_assets() {
+    fetch_releases | "$PY" -c '
+import json, re, sys
+
+mode = sys.argv[1]
+wanted = sys.argv[2] if len(sys.argv) > 2 else ""
+try:
+    data = json.load(sys.stdin)
+except Exception as e:
+    sys.stderr.write("update feed parse error: %s\n" % e)
+    sys.exit(2)
+if isinstance(data, dict):
+    data = [data]
+
+asset_re = re.compile(r"^ROCKNIX-RK3326\.aarch64-(\d{8})\.tar$")
+found = {}
+for rel in data:
+    if rel.get("draft"):
+        continue
+    assets = {
+        a.get("name"): a.get("browser_download_url")
+        for a in rel.get("assets", [])
+        if (not a.get("state") or a.get("state") == "uploaded") and a.get("browser_download_url")
+    }
+    for name, url in assets.items():
+        m = asset_re.match(name or "")
+        if not m:
+            continue
+        sha_name = name + ".sha256"
+        if sha_name not in assets:
+            continue
+        ver = m.group(1)
+        if ver not in found:
+            found[ver] = (url, assets[sha_name])
+
+if not found:
+    sys.exit(3)
+
+if mode == "list":
+    for ver in sorted(found, reverse=True):
+        print(ver)
+    sys.exit(0)
+
+target = max(found) if mode == "latest" else wanted
+if target not in found:
+    sys.exit(4)
+url, sha_url = found[target]
+print("%s\t%s\t%s" % (target, url, sha_url))
+' "$1" "${2:-}"
+}
+
+current_version() {
+    sed -n 's/^OS_VERSION="\([0-9]*\)"$/\1/p' /etc/os-release 2>/dev/null | head -n 1
+}
+
+check_update() {
+    line=$(pick_assets latest 2>/dev/null) || {
+        echo "No update available."
+        return 1
+    }
+    latest=$(printf '%s\n' "$line" | cut -f1)
+    current=$(current_version)
+    if [ -n "$latest" ] && [ -n "$current" ] && [ "$latest" -gt "$current" ] 2>/dev/null; then
+        echo "$latest"
+        return 0
+    fi
+    echo "No update available."
+    return 1
+}
+
+download_update() {
+    target="$1" # latest or YYYYMMDD
+    if [ "$target" = "latest" ]; then
+        line=$(pick_assets latest)
+    else
+        line=$(pick_assets version "$target")
+    fi
+    if [ -z "$line" ]; then
+        echo "No update available for target '$target'."
+        return 1
+    fi
+    version=$(printf '%s\n' "$line" | cut -f1)
+    update_url=$(printf '%s\n' "$line" | cut -f2)
+    sha_url=$(printf '%s\n' "$line" | cut -f3)
+
+    echo "Update available at: $update_url (version $version)"
+
+    if [ ! -d "$UPDATE_DIR" ]; then
+        mkdir -p "$UPDATE_DIR" || { echo "Failed to create update directory."; return 1; }
+    fi
+
+    # Require at least 2 GB free on the update filesystem (same as upstream).
+    available_mB=$(df -m "$UPDATE_DIR" | awk 'NR==2 {print $4}')
+    if [ -z "$available_mB" ] || [ "$available_mB" -lt 2048 ]; then
+        echo "Not enough free space (need at least 2GB)."
+        return 1
+    fi
+
+    filename=$(basename "$update_url")
+    update_file="$UPDATE_DIR/$filename"
+    checksum_file="$UPDATE_DIR/${filename}.sha256"
+
+    echo "Downloading update file..."
+    curl --progress-bar -fSL -m 1800 "$update_url" -o "$update_file" || {
+        echo "Failed to download update file."
+        rm -f "$update_file"
+        return 1
+    }
+
+    echo "Downloading checksum file..."
+    curl --progress-bar -fSL -m 60 "$sha_url" -o "$checksum_file" || {
+        echo "Failed to download checksum file."
+        rm -f "$update_file"
+        return 1
+    }
+
+    echo "Verifying the downloaded update..."
+    expected=$(awk '{print $1}' "$checksum_file" | tr 'A-F' 'a-f')
+    actual=$(sha256sum "$update_file" | awk '{print $1}' | tr 'A-F' 'a-f')
+    if [ -n "$expected" ] && [ "$expected" = "$actual" ]; then
+        echo "Checksum verified successfully. Reboot to apply the update."
+        command -v set_setting >/dev/null 2>&1 && set_setting updates.force 0
+        sync
+        return 0
+    fi
+    echo "Checksum verification failed. Removing downloaded files."
+    rm -f "$update_file" "$checksum_file"
+    return 1
+}
+
+mode="$1"
+case "$mode" in
+    check)
+        check_update
+        ;;
+    releases)
+        echo "Checking available releases..."
+        list=$(pick_assets list)
+        if [ -z "$list" ]; then
+            echo "No releases found."
+            exit 1
+        fi
+        echo "$list"
+        ;;
+    update | "")
+        download_update latest
+        ;;
+    *)
+        case "$mode" in
+            [0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9])
+                echo "Forcing update to version $mode..."
+                download_update "$mode"
+                ;;
+            *)
+                echo "Usage: $0 [check|update|releases|<version>]"
+                echo "  check     - Check for available updates and print version"
+                echo "  update    - Update to the latest version"
+                echo "  releases  - Show available releases"
+                echo "  <version> - Force update to specific version (e.g., 20261222)"
+                exit 1
+                ;;
+        esac
+        ;;
+esac
