@@ -45,6 +45,10 @@ Credenciales de prueba usadas: usuario `aegir`, password temporal `r36s-sunshine
   - **`platform=sdl`** = decode por software (el binario no enlaza `librockchip_mpp`; no hay `platform=rk` en este build).
 - Claves/certificado del cliente tras emparejar: `/storage/.cache/moonlight/` (`client.p12`, `client.pem`, `key.pem`, `uniqueid.dat`).
 - Emparejar: `moonlight pair 192.168.10.1` → imprime PIN de 4 dígitos; aceptar en host (API/UI).
+- **Tras reflashear la SD hay que volver a emparejar**: `/storage` es nuevo y se pierden
+  `/storage/.cache/moonlight/*`; `moonlight list` responde `You must pair with the PC first` y
+  ES muestra error 255 (no es fallo de KWin/`es-run`). Rehacer `pair` + `POST /api/pin`.
+  Backup de claves cliente: `/storage/.cache/moonlight/` (`client.p12`, `client.pem`, `key.pem`, `uniqueid.dat`).
 - Listar apps: `moonlight list 192.168.10.1` → `Steam Big Picture`, `Desktop`.
 
 ### Lanzar desde EmulationStation
