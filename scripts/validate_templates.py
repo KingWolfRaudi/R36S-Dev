@@ -113,8 +113,11 @@ def main(argv: list[str]) -> int:
         print(f"error: no existe {templates_root}", file=sys.stderr)
         return 2
     dirs = sorted(p for p in templates_root.iterdir() if p.is_dir())
+    games_root = root / "games"
+    if games_root.is_dir():
+        dirs.extend(sorted(p for p in games_root.iterdir() if p.is_dir()))
     if not dirs:
-        print("error: no hay plantillas en templates/", file=sys.stderr)
+        print("error: no hay plantillas en templates/ ni juegos en games/", file=sys.stderr)
         return 2
     errors: list[str] = []
     for template_dir in dirs:
@@ -123,7 +126,7 @@ def main(argv: list[str]) -> int:
         for error in errors:
             print(f"FAIL: {error}", file=sys.stderr)
         return 1
-    print(f"OK: {len(dirs)} plantillas válidas ({', '.join(d.name for d in dirs)})")
+    print(f"OK: {len(dirs)} manifiestos válidos ({', '.join(d.name for d in dirs)})")
     return 0
 
 
