@@ -42,6 +42,27 @@ else:
 PY
 grep -n 'FDT' "$EXTL"
 
+echo "== 1c) defaults: idioma es_ES y zona horaria America/Caracas =="
+SYSCFG="$FORK_DIR/projects/ROCKNIX/packages/rocknix/config/system/configs/system.cfg"
+python3 - "$SYSCFG" <<'PY'
+import sys
+path = sys.argv[1]
+data = open(path, "rb").read()
+for old, new in (
+    (b"system.language=en_US", b"system.language=es_ES"),
+    (b"system.timezone=America/New_York", b"system.timezone=America/Caracas"),
+):
+    if old in data:
+        data = data.replace(old, new)
+        print("set", new.decode())
+    elif new in data:
+        print("already", new.decode())
+    else:
+        sys.exit("error: expected default not found: " + old.decode())
+open(path, "wb").write(data)
+PY
+grep -nE 'system\.(language|timezone)=' "$SYSCFG"
+
 echo "== 2) overlay de panel r36s-panel4 horneado =="
 mkdir -p "$DEV/filesystem/usr/share/bootloader/overlays"
 cp "$ROOT/assets/overlays/r36s-panel4/mipi-panel.dtbo" \

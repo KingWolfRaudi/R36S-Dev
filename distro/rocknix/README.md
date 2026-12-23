@@ -38,7 +38,11 @@ emulación/PortMaster/Moonlight.
      `update.rocknix.org`. Detalle y pruebas en `docs/guides/ota-updates.md`.
    - El workflow `Release R36S update` se dispara al completar `Build` (o a mano con `run_id`)
      y publica el `.tar` + `.sha256` como release.
-5. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
+5. **Defaults de idioma y zona horaria**: en `projects/ROCKNIX/packages/rocknix/config/system/configs/system.cfg`
+   se cambia `system.language=en_US` → **`es_ES`** y `system.timezone=America/New_York` → **`America/Caracas`**.
+   Al primer arranque (o tras update en instalación limpia) `post-update` copia `/usr/config/system/` a
+   `/storage/.config/system/`; en instalaciones existentes se respeta la config del usuario.
+6. **No se toca**: `Playback Mux` (default HP ya es el correcto en esta unidad), Moonlight,
    PortMaster, RetroArch, ES, red. `ZRAM_COMPRESSION_ALGO="lz4"` ya estaba.
 
 ## Uso
