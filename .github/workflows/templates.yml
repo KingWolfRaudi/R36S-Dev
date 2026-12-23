@@ -5,11 +5,13 @@ on:
     branches: [main]
     paths:
       - "templates/**"
+      - "games/**"
       - "scripts/**"
       - ".github/workflows/templates.yml"
   pull_request:
     paths:
       - "templates/**"
+      - "games/**"
       - "scripts/**"
       - ".github/workflows/templates.yml"
 
@@ -37,6 +39,9 @@ jobs:
       - name: Lua pure-logic tests (S1)
         working-directory: templates/love-game
         run: lua5.4 tests/test_util.lua
+      - name: Lua pure-logic tests (Vania Slice game)
+        working-directory: games/castlevania-slice
+        run: lua5.4 tests/run.lua
 
   native-rust:
     runs-on: ubuntu-24.04
