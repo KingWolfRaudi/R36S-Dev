@@ -87,3 +87,28 @@ El objetivo inicial del contrato (`SoC ≤70 °C sostenido, alarma 75 °C`) resu
 - [x] Versiones/SHAs congelados (tabla de arriba).
 - [x] Presupuestos definitivos de S2 en ADR/guía según la restricción de alcance (decisión aceptada 2026-12-21).
 - **F3 cerrado**. Mejoras opcionales no bloqueantes: medir S3 con más draw calls; soak S2 ligero en descarga si se quisiera subir su techo.
+
+---
+
+## Opcionales F3 (2026-12-22, ROCKNIX nightly 20261221)
+
+La consola se actualizó a **ROCKNIX nightly `20261221`** (kernel 7.1.2 build 2026-12-21, glibc 2.44): host key SSH nueva, PortMaster limpio (solo runtime `love_11.5`; `frt_3.6.squashfs` re-descargado con `harbourmaster`, mismo SHA256 `0907fdda…`) y plantillas re-desplegadas por SSH. Batería 97 % en descarga al empezar.
+
+### Telemetría — salvaguarda de tensión
+
+`r36s-soak.sh` (commit `5d7c06d`): si en descarga `voltage_avg` < `R36S_MIN_VOLTAGE_UV` (3.30 V por defecto) escribe una fila `pid=lowbat` y termina con código 4. `soak_summary.py` cuenta `lowbat` como violación (test nuevo; 9/9 tests). `-p`/formato CSV sin cambios.
+
+### S2 — escena UI/turnos con assets importados (`R36S_STRESS_MODE=ui`)
+
+- Assets reales importados en el PCK (26.5 KB): `assets/tile.png` (16×16 RGBA) y `assets/click.wav` (880 Hz, 80 ms), con `*.import` versionados; `templates/godot3-game/build-pck.sh` ejecuta `--editor --quit` para importar antes de `--export-pack`.
+- Escena: 24 `Sprite` con textura importada, 6 `Label` y `AudioStreamPlayer`; lógica de "turno" cada 0.2 s (no cada frame), beep cada 0.6 s. Probe 15 s: **60 fps**, `stress=ui`, sin errores en `log.txt`.
+- **Soak 60 min en curso** desde 23:05:33 (descarga, sin cargador): CSV `/storage/soak-opt-s2ui.csv`, log `/storage/opt-soak-chain.log`. Primeras muestras (50 s): CPU ~0.38 núcleos, RSS 155.7 MB, SoC 70.4–71.7 °C, GPU 68.1–69.6 °C. Debería cerrar muy por debajo de 80 °C si se mantiene.
+
+### S3 — audio SDL2, multi-draw y perfil PS1-style 30 fps
+
+- **Audio** (`AUDIO=driver:pulseaudio freq=48000 channels=1 samples=4000 queued=true`): cola SDL2 `AudioQueue<i16>` mono 48 kHz → PipeWire/ALSA; beep de 880 Hz al arrancar y al pulsar **A**. Audibilidad física pendiente de confirmación del usuario.
+- **Cap de frame**: 60 fps por defecto con espera explícita (no depender solo de vsync; en ROCKNIX nightly el vsync dejaba correr a ~75 fps). `R36S_STRESS_FPS` ajusta el cap.
+- **Multi-draw** (`R36S_STRESS_DRAWS`): 144 draw calls con 20 736 triángulos → **59.3 fps** (idéntico a 1 draw call). Los draw calls no son cuello de botella a este nivel; presupuesto ≤150 draw calls validado en rendimiento.
+- **Perfil 3D real/PS1-style** (`R36S_STRESS_GRID=14 R36S_STRESS_DRAWS=144 R36S_STRESS_FPS=30`): 2744 cubos, **32 928 triángulos**, 138 draw calls → **29.9 fps** medios con cap 30 ✅ (≤40k tris, ≤200 draws, 30 fps bloqueados).
+- **Soak 60 min PS1-style en curso** en cola tras S2 UI (23:05 → ~01:05): CSV `/storage/soak-opt-s3ps1.csv`; mismas variables de entorno; sin cargador.
+- Nota: los soaks de esta tanda se hacen **en descarga** (batería 97 %) para no sumar el calor de carga; el guard de tensión protege si la celda baja de 3.30 V.
