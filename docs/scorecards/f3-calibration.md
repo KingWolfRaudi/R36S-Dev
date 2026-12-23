@@ -1,7 +1,7 @@
 # F3 — Calibración de presupuestos y soak de 60 min por stack
 
 - **Fecha**: 2026-12-21 (11:30 → 13:55, hora consola).
-- **Estado**: ✅ **Cerrado (2026-12-21)**; **techo actualizado a SoC ≤82 °C y aceptado el 2026-12-23**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado**; S2 rechazado térmicamente con `_draw()` y MultiMesh pesado (hasta 85.4 °C). Decisión aceptada: **S2 restringido a UI/contenido/turnos con poca lógica por frame** (soak UI 60 min en descarga: máx 81.5 °C, dentro de 82 °C); acción 2D densa → S3. Versiones/SHAs congelados abajo. **Opcionales F3 (2026-12-22/23) completados**: S2 UI 60 min ✅ (máx 81.5 °C), S3 PS1-style 60 min ✅ (máx 79.2 °C), S3 multi-draw 144 draws ✅, audio SDL2/PipeWire confirmado físicamente ✅, guardia de baja tensión validada en real ✅.
+- **Estado**: ✅ **Cerrado (2026-12-21)**; **techo actualizado a SoC ≤82 °C y aceptado el 2026-12-23**; **capacidad real de batería medida: ≈1.19 Ah útiles (~36 % del diseño)**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado**; S2 rechazado térmicamente con `_draw()` y MultiMesh pesado (hasta 85.4 °C). Decisión aceptada: **S2 restringido a UI/contenido/turnos con poca lógica por frame** (soak UI 60 min en descarga: máx 81.5 °C, dentro de 82 °C); acción 2D densa → S3. Versiones/SHAs congelados abajo. **Opcionales F3 (2026-12-22/23) completados**: S2 UI 60 min ✅ (máx 81.5 °C), S3 PS1-style 60 min ✅ (máx 79.2 °C), S3 multi-draw 144 draws ✅, audio SDL2/PipeWire confirmado físicamente ✅, guardia de baja tensión validada en real ✅.
 - **Escenas**: modos `R36S_STRESS` en las tres plantillas (S1 `src/stress.lua`, S2 `main.gd`, S3 `main.rs`). Datos en `docs/scorecards/f3-data/`.
 
 ## Presupuesto térmico revisado (decisión F3)
@@ -119,4 +119,20 @@ La consola se actualizó a **ROCKNIX nightly `20261221`** (kernel 7.1.2 build 20
   - SoC min 68.8 / avg **76.58** / p95 **78.1** / máx **79.2 °C**; GPU avg 75.48 / p95 76.9 / máx 77.7 °C. **0 muestras >80 °C**; cruza 70 °C a los 10 s, >75 °C a los ~4 min 20 s, estable en 76–79 °C.
   - **Veredicto**: ✅ **completo y conforme al techo de 82 °C** (margen 2.8 °C), 30 fps bloqueados (29.9 fps medidos), 32 928 triángulos y 138 draw calls.
 - Nota: los soaks de esta tanda se hicieron **en descarga** para no sumar el calor de carga; el guard de tensión protege si la celda baja de 3.30 V.
-- **Estado de batería tras la tanda** (01:07 del 23): 47 %, `Not charging`, +0.20 A, `voltage_avg=3.10 V`; cargada después al 100 % antes del soak definitivo. Sigue aplicando la regla práctica: tratar ≤55–60 % de gauge como baja para sesiones a ~0.9 A.
+
+## Capacidad real de la batería — medición 2026-12-23
+
+**Método**: descarga continua desde carga completa (100 %, 4.15 V, `charge_full=3,380,000 µAh`) sin recargar entre tramos, bajo carga conocida, hasta que la guardia de tensión cortó a **3.295 V en descarga** (`lowbat`):
+
+| Tramo | Tiempo | Corriente media | Carga integrada | Energía |
+|---|---|---|---|---|
+| S3 PS1-style (60 min, `f3-data/soak-opt-s3ps1b.csv`) | 3590 s | 0.877 A | **0.8748 Ah** | 3.243 Wh |
+| Reposo con ES (~0.728 A; incluye probes de Vania Slice ~1 min) | 1442 s (04:42:40 → 05:06:42) | 0.728 A (estimado) | **0.2916 Ah** ±0.01 | 1.007 Wh |
+| ES hasta guardia 3.295 V (`f3-data/soak-capacity.csv`, 23 muestras + `lowbat`) | 115 s | 0.772 A | **0.0236 Ah** | 0.079 Wh |
+| **Total desde 100 % hasta 3.30 V en carga** | **~1 h 26 min** | ~0.83 A | **≈1.190 Ah** | **≈4.33 Wh** |
+
+- Añadiendo el resto hasta el corte de protección (~3.0 V) se estiman **~1.22–1.25 Ah útiles** (≈5 % más), frente a **3.4 Ah de diseño** → **salud real ≈36 %** (capacidad nominal del gauge 3.38 Ah no refleja la degradación; el "99.4 %" de F1 era nominal).
+- **El gauge de % no es fiable**: al cortar marcaba **71 %** y `charge_now=2.386 Ah` (creía consumidos 0.994 Ah frente a 1.19 Ah medidos). En el incidente del 22-dic el vacío llegó al 53 % y en esta prueba al 71 %: el error deriva. Usar **tensión bajo carga** (≈3.3 V = vacío) o la guardia, no el %.
+- **Autonomía real**: a ~0.85 A de juego, **≈1.4 h** desde 100 % hasta 3.30 V (~1.45 h hasta corte). Una celda nueva de 3.4 Ah daría ~3.5–4 h. Para sesiones largas, **sustituir la batería** (celda Li-Ion 1S 3.4 Ah, reemplazable).
+- `scripts/soak_summary.py` ahora integra **Ah y Wh** por trapecio en cada CSV (`Energia: X Ah / Y Wh`; 11 tests).
+- **Estado tras la prueba**: 71 % de gauge pero 3.30 V bajo carga (realmente vacía); cargar antes de usar.

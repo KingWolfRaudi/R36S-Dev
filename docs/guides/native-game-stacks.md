@@ -88,7 +88,7 @@ Límites operativos. Los presupuestos por stack se están calibrando en F3 (`doc
 | RSS juego | S1 ≤200 MB, S2 ≤220 MB, S3 ≤160–200 MB | 256 MB |
 | Memoria libre total | ≥250 MB disponibles | <150 MB |
 | Temperatura SoC | ≤82 °C máx en soak de 60 min (media orientativa ≤76 °C) | >82 °C → alarma y recortar carga; 85 °C trip pasivo kernel |
-| Consumo batería | ≤1.2 A de media (≈3 h con 3.38 Ah) | Ajustar con medición real |
+| Consumo batería | ≤1.2 A de media; **capacidad real medida ≈1.19 Ah útiles (~36 % de 3.4 Ah)** → ≈1.4 h a 0.85 A | >1.2 A; gauge de % no fiable (vacío ≈71–53 % mostrado; usar tensión bajo carga ≈3.3 V) |
 | Arranque | S1 ≤5 s, S2 ≤8 s, S3 ≤3 s | 10 s |
 
 **Soak en consola**
@@ -145,6 +145,6 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - S2 FRT: `frt_3.6` descargado con `harbourmaster` y confirmado (`3.6-stable (frt)`, GLES2 Mali-G31, 60 fps); soak 30 s → 0.41 núcleos, 144 MB RSS, 65.8 °C máx.
   - S3 nativo: GLES 3.2 real bajo Sway, 59.9 fps medios, GameController, save; soak 30 s → 0.12 núcleos, 46 MB RSS, 60.0 °C máx.
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
-  - Consumo en descarga: reposo ~0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.78 A (presupuesto ≤1.2 A). Salud de batería 99.4 %.
+  - Consumo en descarga: reposo ~0.73–0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.88 A (presupuesto ≤1.2 A). Capacidad real medida 2026-12-23: **≈1.19 Ah / 4.33 Wh de 100 % a 3.30 V** (~36 % de diseño; ≈1.4 h a 0.85 A); el gauge de % no es fiable (cortó al 71 %). Sustituir celda para sesiones largas.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
 - **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 82 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C, validar cada juego con soak ≤82 °C) y acción 2D densa derivada a S3. Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.
