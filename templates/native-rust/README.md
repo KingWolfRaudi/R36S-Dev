@@ -53,10 +53,16 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
 - Ventana 640×480, VSync, GLES 3.2 (`GLProfile::GLES`, 3.2); si el driver solo da GL de escritorio (dev), usa shaders GLSL 330 de fallback.
 - Render mínimo: triángulo rotatorio con shader GLES 3.00 (`#version 300 es`), un VAO/VBO, sin transparencias ni postproceso.
 - Input: teclado (flechas/WASD, `Esc` sale) + `GameController` de SDL2. PortMaster exporta `SDL_GAMECONTROLLERCONFIG` con el mapeo del CFW; stick izquierdo con deadzone 0.04 (64/1800), cruceta lógica y **Fn+Start = Guide+Start** para salir. El input llega con Y hacia abajo (SDL/teclado) y OpenGL NDC usa Y hacia arriba: usa `input::ndc_delta(x, y, speed, dt)` para mover en NDC (si no, el eje vertical sale invertido).
+- Audio: cola SDL2 (`AudioQueue<i16>`, 48 kHz mono, `SDL_AUDIODRIVER=pulseaudio` en ROCKNIX) → PipeWire/ALSA. Beep sintetizado de 880 Hz (~83 ms) al arrancar y al pulsar **A**; log `AUDIO=driver:pulseaudio freq=48000 channels=1 samples=4000 queued=true`.
+- Frame cap: 60 fps por defecto con espera explícita (no depender solo de vsync); `R36S_STRESS_FPS=30` fija 30 fps para el perfil 3D real/PS1-style.
 - Guardado: `$XDG_DATA_HOME/r36s-native-template/save.txt` (en consola `conf/r36s-native-template/save.txt`), formato `clave=valor` idéntico a S1; tmp + rename, tamaño máximo 16 KiB.
 - Log a stdout (`GL_VERSION`, `GL_RENDERER`, `GL_VENDOR`, `MANDO=...`, `SAVE=...`); el lanzador lo redirige a `log.txt`.
 - Probe automático: con `R36S_PROBE_SECS=<2..300>` imprime `FPS=` cada 5 s y `PROBE_OK ... avg_fps=...` al terminar y sale solo (útil para F1/F3 y soak).
-- Escena de calibración F3: `R36S_STRESS=3d` (o `1`) genera un campo de cubos 12×12×12 en un único VBO: **1728 cubos, 20 736 triángulos, 62 208 vértices, 1 draw call**, con `Mat4` de `glam`, depth test 24 bits y rotación 3D. Medido en R36S con `R36S_PROBE_SECS=15`: **59.9 fps medios** (899 frames). Soak de 60 min: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / p95 78.1 / máx **79.6 °C** → ✅ con el techo F3 de 80 °C (margen 0.4 °C; se hizo con cargador conectado).
+- Escena de calibración F3: `R36S_STRESS=3d` (o `1`) genera un campo de cubos `R36S_STRESS_GRID`×³ (por defecto 12 → **1728 cubos, 20 736 triángulos, 62 208 vértices**) en un único VBO, con `Mat4` de `glam`, depth test 24 bits y rotación 3D.
+  - `R36S_STRESS_DRAWS=N` (1..256) reparte los vértices en N draw calls (cada cubo = 36 vértices).
+  - `R36S_STRESS_FPS=N` (5..120) fija el cap de frames (por defecto 60; 30 para el perfil 3D real/PS1-style).
+  - Medido en ROCKNIX nightly 20261221 (cargador desconectado, 97 %): 12³/1 draw → 59.3 fps (cap 60); 12³/144 draws → 59.3 fps; **14³ (2744 cubos, 32 928 triángulos, 138 draws) a 30 fps → 29.9 fps** ✅ perfil PS1-style.
+  - Soak 60 min de la versión anterior en ROCKNIX 20261201: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅ con techo 80 °C (con cargador). Soak del perfil PS1-style en curso.
 
 ## Presupuesto S3 (provisional, calibrar en F3)
 
@@ -72,4 +78,5 @@ Común: RSS ≤256 MB duro, CPU ≤2.5 núcleos en 3D, SoC ≤70 °C (alarma 75 
 
 - ✅ Validado: contexto GLES 3.2 real bajo Sway, `Mali-G31`, `r36s_Gamepad` reconocido con mapping del CFW, 59.9 fps medios en probe de 12 s (719 frames), save atómico (`launches`), fullscreen vía `pm_platform_helper`, soak 30 s dentro de presupuesto.
 - ✅ Prueba física (usuario): movimiento con cruceta y stick izquierdo correcto en X e Y (tras corregir el eje Y con `ndc_delta` + tests), Fn+Start sale a EmulationStation. Consumo en juego ~0.76–0.78 A.
-- ⚠️ Pendiente: audio SDL2/PipeWire (la plantilla aún no reproduce audio); escenas 3D de calibración y soak de 60 min (F3).
+- ✅ Audio SDL2→PipeWire operativo (`AUDIO=driver:pulseaudio … queued=true`); audible al pulsar A pendiente de confirmación física.
+- ⚠️ Pendiente: soak de 60 min del perfil PS1-style (en curso) y confirmación auditiva del beep con A.

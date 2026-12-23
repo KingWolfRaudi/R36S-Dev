@@ -33,6 +33,7 @@ mod app {
     use glow::HasContext;
     use r36s_native_template::input::{clamp_vector, ndc_delta, normalize_axis, DEADZONE};
     use r36s_native_template::save::{default_save_path, Save};
+    use sdl2::audio::{AudioQueue, AudioSpecDesired};
     use sdl2::controller::{Axis, Button, GameController};
     use sdl2::event::Event;
     use sdl2::keyboard::{Keycode, Scancode};
@@ -145,9 +146,11 @@ void main() {
         vbo: glow::Buffer,
         u_mvp: Option<glow::UniformLocation>,
         vertex_count: i32,
+        draws: i32,
+        vertices_per_draw: i32,
     }
 
-    fn build_cube_field() -> (Vec<f32>, usize, usize) {
+    fn build_cube_field(grid: i32) -> (Vec<f32>, usize, usize) {
         const CORNERS: [[f32; 3]; 8] = [
             [-1.0, -1.0, -1.0],
             [1.0, -1.0, -1.0],
@@ -166,21 +169,23 @@ void main() {
             [3, 7, 6, 2],
             [0, 1, 5, 4],
         ];
-        const GRID: i32 = 12;
         const HALF: f32 = 0.11;
-        let mut data: Vec<f32> = Vec::with_capacity((GRID * GRID * GRID) as usize * 36 * 6);
+        let grid = grid.max(1);
+        let mid = (grid as f32 - 1.0) * 0.5;
+        let span = (grid - 1).max(1) as f32;
+        let mut data: Vec<f32> = Vec::with_capacity((grid * grid * grid) as usize * 36 * 6);
         let mut cubes = 0usize;
-        for gx in 0..GRID {
-            for gy in 0..GRID {
-                for gz in 0..GRID {
+        for gx in 0..grid {
+            for gy in 0..grid {
+                for gz in 0..grid {
                     let center = [
-                        (gx as f32 - 5.5) * 0.42,
-                        (gy as f32 - 5.5) * 0.42,
-                        (gz as f32 - 5.5) * 0.42,
+                        (gx as f32 - mid) * 0.42,
+                        (gy as f32 - mid) * 0.42,
+                        (gz as f32 - mid) * 0.42,
                     ];
-                    let r = 0.35 + 0.60 * (gx as f32 / (GRID - 1) as f32);
-                    let g = 0.35 + 0.60 * (gy as f32 / (GRID - 1) as f32);
-                    let b = 0.35 + 0.60 * (gz as f32 / (GRID - 1) as f32);
+                    let r = 0.35 + 0.60 * (gx as f32 / span);
+                    let g = 0.35 + 0.60 * (gy as f32 / span);
+                    let b = 0.35 + 0.60 * (gz as f32 / span);
                     for face in &FACES {
                         for corner_index in [face[0], face[1], face[2], face[0], face[2], face[3]] {
                             let corner = CORNERS[corner_index];
@@ -304,10 +309,24 @@ void main() {
             } else {
                 (VS_STRESS_GL, FS_STRESS_GL)
             };
+            let grid: i32 = std::env::var("R36S_STRESS_GRID")
+                .ok()
+                .and_then(|value| value.parse::<i32>().ok())
+                .unwrap_or(12)
+                .clamp(2, 20);
+            let requested_draws: u32 = std::env::var("R36S_STRESS_DRAWS")
+                .ok()
+                .and_then(|value| value.parse::<u32>().ok())
+                .unwrap_or(1)
+                .clamp(1, 256);
             let stress_program = unsafe { link_program(&gl, stress_vs, stress_fs)? };
             let u_mvp = unsafe { gl.get_uniform_location(stress_program, "u_mvp") };
-            let (data, cubes, triangles) = build_cube_field();
+            let (data, cubes, triangles) = build_cube_field(grid);
             let vertex_count = (data.len() / 6) as i32;
+            // Cada cubo ocupa 36 vértices; repartimos en `requested_draws` draw calls.
+            let cubes_per_draw = ((cubes as u32).div_ceil(requested_draws)).max(1);
+            let vertices_per_draw = (cubes_per_draw * 36) as i32;
+            let draws = (vertex_count + vertices_per_draw - 1) / vertices_per_draw;
             let (stress_vao, stress_vbo) = unsafe {
                 let vao = gl.create_vertex_array()?;
                 let vbo = gl.create_buffer()?;
@@ -329,13 +348,18 @@ void main() {
                 gl.enable(glow::DEPTH_TEST);
                 (vao, vbo)
             };
-            println!("STRESS=3d cubes={cubes} triangles={triangles} vertices={vertex_count}");
+            println!(
+                "STRESS=3d grid={grid} cubes={cubes} triangles={triangles} \
+                 vertices={vertex_count} draws={draws} vertices_per_draw={vertices_per_draw}"
+            );
             stress = Some(StressScene {
                 program: stress_program,
                 vao: stress_vao,
                 vbo: stress_vbo,
                 u_mvp,
                 vertex_count,
+                draws,
+                vertices_per_draw,
             });
         }
 
@@ -363,6 +387,25 @@ void main() {
             );
         }
 
+        // Audio SDL2 → PipeWire/ALSA: cola mono 48 kHz i16, beep al arrancar y con A.
+        let audio_subsystem = sdl.audio()?;
+        let desired = AudioSpecDesired {
+            freq: Some(48_000),
+            channels: Some(1),
+            samples: Some(1024),
+        };
+        let audio_queue: AudioQueue<i16> = audio_subsystem
+            .open_queue(None, &desired)
+            .map_err(|err| format!("no se pudo abrir la cola de audio SDL2: {err}"))?;
+        let beep = make_beep(48_000);
+        audio_queue.resume();
+        let queued = audio_queue.queue_audio(&beep).is_ok();
+        println!(
+            "AUDIO=driver:{} freq=48000 channels=1 samples={} queued={queued}",
+            audio_subsystem.current_audio_driver(),
+            beep.len()
+        );
+
         let save_path = default_save_path();
         let mut save = Save::load(&save_path);
         let launches = save.get_f64("launches").unwrap_or(0.0) + 1.0;
@@ -379,11 +422,21 @@ void main() {
             .ok()
             .and_then(|value| value.parse::<f32>().ok())
             .filter(|value| (2.0..=300.0).contains(value));
+        // Cap de frame explícito: 60 fps por defecto (panel 59.936 Hz); R36S_STRESS_FPS
+        // permite fijar 30 fps para el perfil 3D real/PS1-style. No depender solo de vsync.
+        let target_fps: f32 = std::env::var("R36S_STRESS_FPS")
+            .ok()
+            .and_then(|value| value.parse::<f32>().ok())
+            .filter(|value| (5.0..=120.0).contains(value))
+            .unwrap_or(60.0);
+        let target_frame: Option<f32> = Some(1.0 / target_fps);
+        let mut a_prev = false;
         let mut frames: u64 = 0;
         let mut fps_window = 0.0f32;
         let mut fps_frames: u32 = 0;
 
         while !quit {
+            let frame_start = Instant::now();
             for event in event_pump.poll_iter() {
                 match event {
                     Event::Quit { .. } => quit = true,
@@ -431,6 +484,12 @@ void main() {
                 if pad.button(Button::DPadDown) {
                     dy += 1.0;
                 }
+                // Beep de prueba con A (flanco de subida).
+                let a_down = pad.button(Button::A);
+                if a_down && !a_prev {
+                    let _ = audio_queue.queue_audio(&beep);
+                }
+                a_prev = a_down;
                 // Combo de salida R36S: Fn (BTN_MODE → Guide) + Start.
                 if pad.button(Button::Guide) && pad.button(Button::Start) {
                     quit = true;
@@ -460,7 +519,13 @@ void main() {
                         &mvp.to_cols_array(),
                     );
                     gl.bind_vertex_array(Some(scene.vao));
-                    gl.draw_arrays(glow::TRIANGLES, 0, scene.vertex_count);
+                    for draw in 0..scene.draws {
+                        let first = draw * scene.vertices_per_draw;
+                        let count = scene.vertices_per_draw.min(scene.vertex_count - first);
+                        if count > 0 {
+                            gl.draw_arrays(glow::TRIANGLES, first, count);
+                        }
+                    }
                     gl.bind_vertex_array(None);
                     gl.use_program(None);
                 }
@@ -478,6 +543,13 @@ void main() {
                 }
             }
             window.gl_swap_window();
+
+            if let Some(target) = target_frame {
+                let spent = frame_start.elapsed().as_secs_f32();
+                if spent < target {
+                    std::thread::sleep(std::time::Duration::from_secs_f32(target - spent));
+                }
+            }
 
             frames += 1;
             fps_frames += 1;
@@ -522,6 +594,18 @@ void main() {
             gl.delete_program(program);
         }
         Ok(())
+    }
+
+    fn make_beep(rate: u32) -> Vec<i16> {
+        let frames = (rate / 12).max(1) as usize; // ~83 ms
+        let mut samples = Vec::with_capacity(frames);
+        for i in 0..frames {
+            let t = i as f32 / rate as f32;
+            let env = 1.0 - (i as f32 / frames as f32);
+            let value = (2.0 * std::f32::consts::PI * 880.0 * t).sin() * 0.35 * env;
+            samples.push((value.clamp(-1.0, 1.0) * 32767.0) as i16);
+        }
+        samples
     }
 
     unsafe fn compile_shader(
