@@ -8,8 +8,10 @@ Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Ste
 - Datos de salas en `src/rooms.lua` con formato metroidvania-ready (id, spawns, salidas entre salas, meta): el modo lineal es un caso particular.
 - SFX sintetizados en runtime (`src/audio.lua`, placeholder); sin assets externos todavía.
 - Tests puros (28): física AABB/one-way/pinchos, escalado, deadzone, validez de salas.
-- **Probado en PC con LÖVE 11.5** (Windows, `lovec.exe`, NVIDIA GT 730): probe+autoplay a 60 fps, ventana 640×480 con canvas 320×240 ×2, transición Entrada→Capilla, meta alcanzada en 10.44 s y guardado `best_time`/`runs` persistido.
-- Pendiente: prueba en consola/probe, assets pixel-art y música, remapeo de controles, táctil móvil, decisión Castlevania lineal vs metroidvania, spike web love.js.
+- **Probado en PC con LÖVE 11.5** (Windows, `lovec.exe`, NVIDIA GT 730): probe+autoplay a ~60 fps, ventana 640×480 con canvas 320×240 ×2, transición Entrada→Capilla, meta alcanzada en 10.44 s y guardado `best_time`/`runs` persistido.
+- **Probado en R36S (ROCKNIX nightly 20261223, runtime `love_11.5`)**: `OpenGL ES 3.2 Mali-G31`, 640×480 `scale=2 offset=0,0`, `r36s_Gamepad` como GameController, autoplay cruzó a Capilla y llegó a meta; `fps=60` con el cap explícito (solo vsync dejaba ~73 fps en nightly), screenshot verificado, save `best_time=10.10 runs=3`. Requirió extraer `PortMaster.zip` de fábrica a `/storage/roms/ports/` y copiar `/usr/config/PortMaster/control.txt`+`mapper.txt` (la imagen nightly viene sin PortMaster instalado).
+- Cap de frame explícito en `love.update` (inicio-a-inicio, 1/60 s) para no depender solo de vsync.
+- Pendiente: assets pixel-art y música reales, remapeo de controles, táctil móvil, prueba física en consola, decisión Castlevania lineal vs metroidvania, spike web love.js.
 
 ## Estructura
 

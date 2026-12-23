@@ -33,6 +33,8 @@ local cam_x = 0
 local autoplay = false
 local autoplay_clock = 0
 local hud_hint_timer = 0
+local FRAME_CAP = 1 / 60
+local frame_started_at = 0
 local probe = { enabled = false, elapsed = 0, duration = 5, lines = {}, written = false, shot = false, quit = false }
 
 local function clamp(v, lo, hi)
@@ -342,6 +344,17 @@ function love.load(args)
 end
 
 function love.update(dt)
+  -- Cap explícito de 60 fps medido inicio-a-inicio (no depender solo de vsync:
+  -- en ROCKNIX nightly vsync dejaba correr a ~73 fps). Si vsync ya limita, no duerme.
+  local now = love.timer.getTime()
+  if frame_started_at > 0 then
+    local elapsed = now - frame_started_at
+    if elapsed < FRAME_CAP then
+      love.timer.sleep(FRAME_CAP - elapsed)
+      now = love.timer.getTime()
+    end
+  end
+  frame_started_at = now
   dt = math.min(dt, 1 / 30)
   input:update()
   if input.quit_requested then
