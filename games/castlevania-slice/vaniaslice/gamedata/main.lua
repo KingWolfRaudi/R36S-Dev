@@ -31,6 +31,7 @@ local kills, deaths, elapsed, runs, best_time
 local killed
 local cam_x = 0
 local autoplay = false
+local autoplay_clock = 0
 local hud_hint_timer = 0
 local probe = { enabled = false, elapsed = 0, duration = 5, lines = {}, written = false, shot = false, quit = false }
 
@@ -164,9 +165,14 @@ local function update_player(dt)
   local want_jump = input:pressed("jump")
   local want_attack = input:pressed("attack")
   if autoplay then
-    move = (math.sin(elapsed * 1.1) >= 0) and 1 or -1
-    if p.on_ground and math.floor(elapsed * 2) % 4 == 0 then want_jump = true end
-    if math.floor(elapsed * 3) % 2 == 0 then want_attack = true end
+    -- Bot de prueba/soak: avanza a la derecha, salta periódicamente y ataca siempre que puede.
+    move = 1
+    autoplay_clock = autoplay_clock + dt
+    if p.on_ground and autoplay_clock >= 0.6 then
+      autoplay_clock = 0
+      want_jump = true
+    end
+    if p.attack_cooldown <= 0 then want_attack = true end
   end
 
   if p.knock <= 0 then

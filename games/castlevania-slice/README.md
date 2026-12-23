@@ -8,6 +8,7 @@ Primer juego del stack **S1** para R36S (objetivo primario) y secundarios PC/Ste
 - Datos de salas en `src/rooms.lua` con formato metroidvania-ready (id, spawns, salidas entre salas, meta): el modo lineal es un caso particular.
 - SFX sintetizados en runtime (`src/audio.lua`, placeholder); sin assets externos todavía.
 - Tests puros (28): física AABB/one-way/pinchos, escalado, deadzone, validez de salas.
+- **Probado en PC con LÖVE 11.5** (Windows, `lovec.exe`, NVIDIA GT 730): probe+autoplay a 60 fps, ventana 640×480 con canvas 320×240 ×2, transición Entrada→Capilla, meta alcanzada en 10.44 s y guardado `best_time`/`runs` persistido.
 - Pendiente: prueba en consola/probe, assets pixel-art y música, remapeo de controles, táctil móvil, decisión Castlevania lineal vs metroidvania, spike web love.js.
 
 ## Estructura
@@ -45,7 +46,7 @@ La UI no muestra glifos de botón todavía (para portabilidad); en PC/Steam Deck
 ```bash
 love vaniaslice/gamedata
 love vaniaslice/gamedata --probe          # sale solo y escribe probe.txt/probe.png
-R36S_AUTOPLAY=1 R36S_PROBE=1 R36S_PROBE_SECS=15 love vaniaslice/gamedata   # soak/demo sin input
+R36S_AUTOPLAY=1 R36S_PROBE=1 R36S_PROBE_SECS=30 love vaniaslice/gamedata   # bot: avanza, salta y ataca solo (recorre salas/meta)
 lua tests/run.lua                          # 28 tests puros (Lua 5.1+/5.4)
 ```
 
