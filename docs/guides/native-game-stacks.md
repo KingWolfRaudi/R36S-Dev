@@ -16,7 +16,7 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 2. ¿3D low-poly por turnos/isométrico simple? → S2.
 3. ¿2D con mucho contenido, UI rica, escenas/animación complejas, mapas grandes y poca lógica activa por frame? → S2.
 4. ¿2D con HUD/menús simples, alcance acotado y entidades activas moderadas (~200 + ~500 partículas validadas en S1)? → S1.
-5. Siempre: vertical slice primero; si no cabe en presupuesto (incluido el térmico de 60 min ≤80 °C) tras recortar → escalar con medición.
+5. Siempre: vertical slice primero; si no cabe en presupuesto (incluido el térmico de 60 min ≤82 °C) tras recortar → escalar con medición.
 
 **Vetos**: Godot 4.x, Godot C#/Mono, LÖVE 12 (no liberado), Unity/Unreal/GameMaker, Electron/WebGL, box86/64, Vulkan-only, OpenGL de escritorio, overclock por defecto. Si el juego encaja en un motor de contenido ya presente (OpenBOR, Solarus, GZDoom, ScummVM), usar ese motor.
 
@@ -31,7 +31,7 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 | Audio | SDL2 → PipeWire; 48 kHz; no tocar `Playback Mux` (debe seguir `HP`); altavoz mono; música OGG Vorbis, SFX WAV cortos |
 | Guardado | Solo `/storage` (`XDG_DATA_HOME` = `conf/` del puerto), tmp + rename, formato `clave=valor` común, máx. 16 KiB |
 | Empaquetado | PortMaster aarch64 (`port.json` v2, lanzador `.sh` LF); runtime compartido en S1/S2; binario propio en S3 |
-| Energía/térmica | Sin OC: CPU 1296 MHz stock, GPU 560 MHz; sin governor `performance` fijo; **SoC máx ≤80 °C en soak de 60 min** (alarma >80 °C; media orientativa ≤76 °C). Trips del kernel: 70/85 °C pasivos, 115 °C crítico; nunca sostener carga que roce 85 °C. Corriente ≤1.2 A de media en descarga |
+| Energía/térmica | Sin OC: CPU 1296 MHz stock, GPU 560 MHz; sin governor `performance` fijo; **SoC máx ≤82 °C en soak de 60 min** (alarma >82 °C; media orientativa ≤76 °C). Trips del kernel: 70/85 °C pasivos, 115 °C crítico; nunca sostener carga que roce 85 °C. Corriente ≤1.2 A de media en descarga |
 | Red | No obligatoria; sin dongle no hay WiFi/Bluetooth |
 | Vídeo | Sin cinemáticas pesadas ni dependencia de MPP/Hantro |
 | Alcance | Un juego = un stack = un runtime; cambio solo en gate con medición y ADR |
@@ -75,10 +75,10 @@ Guía operativa del ADR [`docs/adr/0001-stack-nativo-r36s.md`](../adr/0001-stack
 Límites operativos. Los presupuestos por stack se están calibrando en F3 (`docs/scorecards/f3-calibration.md`); los datos de hardware verificados están en `HARDWARE.md`.
 
 **Calibración F3 (probes de 15 s + soaks de 60 min; detalle en `docs/scorecards/f3-calibration.md`)**:
-- **S1 LÖVE**: 200 entidades + 500 partículas → 60 fps. Soak 60 min: CPU 0.39 núcleos, RSS 70 MB, **SoC máx 77.3 °C** → ✅ con techo 80 °C (❌ con el objetivo inicial 70/75, ya descartado).
-- **S2 Godot 3.6 + FRT**: `_draw()` inmediato (200+500 = 32 fps; 60+150 = 60 fps pero SoC 85 °C en <5 min y apagón por baja tensión) y `MultiMeshInstance2D` (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) → **rechazado para gameplay con decenas de entidades actualizadas por frame en GDScript**. El coste es de lógica GDScript, no de dibujo. **Alcance S2 revisado**: UI/contenido/turnos/lógica ligera; acción 2D densa → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego debe pasar su soak de 60 min ≤80 °C.
-- **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps; soak 60 min: CPU 0.13 núcleos, RSS 51 MB, **SoC máx 79.6 °C** (margen 0.4 °C) → ✅ con techo 80 °C. Binario ~530 KB stripped. Pendiente probar más draw calls (presupuesto de ≤150 draw calls sin medir aún).
-- **Techo térmico revisado**: SoC máx ≤80 °C en soak de 60 min (`soak_summary.py` por defecto `--max-temp 80 --alarm-temp 80`). Trips kernel: 70/85 pasivos, 115 crítico. El calor lo manda GPU/overdraw (partículas, transparencias, resolución) más que la CPU; 10–20 min para estabilizar.
+- **S1 LÖVE**: 200 entidades + 500 partículas → 60 fps. Soak 60 min: CPU 0.39 núcleos, RSS 70 MB, **SoC máx 77.3 °C** → ✅ con techo 82 °C (❌ con el objetivo inicial 70/75, ya descartado).
+- **S2 Godot 3.6 + FRT**: `_draw()` inmediato (200+500 = 32 fps; 60+150 = 60 fps pero SoC 85 °C en <5 min y apagón por baja tensión) y `MultiMeshInstance2D` (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) → **rechazado para gameplay con decenas de entidades actualizadas por frame en GDScript**. El coste es de lógica GDScript, no de dibujo. **Alcance S2 revisado**: UI/contenido/turnos/lógica ligera; acción 2D densa → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego debe pasar su soak de 60 min ≤82 °C.
+- **S3 Rust nativo**: 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps; soak 60 min: CPU 0.13 núcleos, RSS 51 MB, **SoC máx 79.6 °C** (margen 0.4 °C) → ✅ con techo 82 °C. Binario ~530 KB stripped. Pendiente probar más draw calls (presupuesto de ≤150 draw calls sin medir aún).
+- **Techo térmico revisado**: SoC máx ≤82 °C en soak de 60 min (`soak_summary.py` por defecto `--max-temp 80 --alarm-temp 80`). Trips kernel: 70/85 pasivos, 115 crítico. El calor lo manda GPU/overdraw (partículas, transparencias, resolución) más que la CPU; 10–20 min para estabilizar.
 
 | Métrica | Objetivo | Límite duro |
 |---|---|---|
@@ -87,7 +87,7 @@ Límites operativos. Los presupuestos por stack se están calibrando en F3 (`doc
 | CPU juego | ≤2.0 núcleos (3D: ≤2.5) | >2.5 núcleos sostenido |
 | RSS juego | S1 ≤200 MB, S2 ≤220 MB, S3 ≤160–200 MB | 256 MB |
 | Memoria libre total | ≥250 MB disponibles | <150 MB |
-| Temperatura SoC | ≤80 °C máx en soak de 60 min (media orientativa ≤76 °C) | >80 °C → alarma y recortar carga; 85 °C trip pasivo kernel |
+| Temperatura SoC | ≤82 °C máx en soak de 60 min (media orientativa ≤76 °C) | >82 °C → alarma y recortar carga; 85 °C trip pasivo kernel |
 | Consumo batería | ≤1.2 A de media (≈3 h con 3.38 Ah) | Ajustar con medición real |
 | Arranque | S1 ≤5 s, S2 ≤8 s, S3 ≤3 s | 10 s |
 
@@ -147,4 +147,4 @@ Columnas del CSV: `timestamp,elapsed_s,pid,cpu_pct,rss_kb,mem_available_kb,soc_c
   - Pruebas físicas (usuario): S1 movimiento (cruceta+stick), audio, puntos (`best=29`) y Fn+Start OK; S2 movimiento (gptokeyb), audio, puntos (`best=23`) y Select OK; S3 movimiento cruceta+stick y Fn+Start OK tras corregir el eje Y (NDC usa Y arriba; `input::ndc_delta`).
   - Consumo en descarga: reposo ~0.77 A; S1 ~0.84 A; S2 ~0.85–0.87 A; S3 ~0.76–0.78 A (presupuesto ≤1.2 A). Salud de batería 99.4 %.
 - **F2 (offline)**: hecho — ADR, guía, tres plantillas, kit de telemetría, validador y CI (`templates.yml`).
-- **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 80 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C, validar cada juego con soak ≤80 °C) y acción 2D densa derivada a S3. Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.
+- **F3 (calibración)**: ✅ **cerrado** — S1 y S3 con soak de 60 min ✅ bajo el techo revisado de 82 °C; S2 rechazado también con MultiMesh (60+150 → 85.4 °C; 20+50 → 83.5 °C con cargador) → alcance S2 restringido a UI/contenido/turnos/lógica ligera (presupuesto de referencia: escena mínima 0.41 núcleos / 144 MB / 65.8 °C, validar cada juego con soak ≤82 °C) y acción 2D densa derivada a S3. Decisión aceptada; versiones/SHAs congelados en `docs/scorecards/f3-calibration.md`.

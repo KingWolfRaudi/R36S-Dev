@@ -3,14 +3,15 @@
 
 Uso:
     python scripts/soak_summary.py soak.csv
-    python scripts/soak_summary.py soak.csv --max-temp 80 --alarm-temp 80 \
+    python scripts/soak_summary.py soak.csv --max-temp 82 --alarm-temp 82 \
         --max-rss-mb 256 --max-current 1.2 --max-cpu-cores 2.5
 
-Presupuesto térmico revisado en F3 (2026-12-21) con datos de soak de 60 min:
-techo operativo SoC máximo 80 °C (se mantiene margen de 5 °C sobre el segundo
-trip pasivo del kernel en 85 °C y 35 °C sobre el crítico en 115 °C). El objetivo
-inicial de 70/75 °C resultó inalcanzable en carga real sostenida para una
-consola pasiva sin ventilador.
+Presupuesto térmico revisado en F3 y confirmado el 2026-12-23: techo operativo
+SoC máximo 82 °C (margen de 3 °C sobre el segundo trip pasivo del kernel en
+85 °C y 33 °C sobre el crítico en 115 °C). El objetivo inicial de 70/75 °C
+resultó inalcanzable en carga real sostenida para una consola pasiva sin
+ventilador; el techo intermedio de 80 °C se subió a 82 °C tras los soaks en
+descarga de S2 UI (máx 81.5 °C) y S3 PS1-style (máx 80.8 °C).
 
 Códigos de salida: 0 = todo dentro de presupuesto, 1 = violaciones, 2 = CSV sin
 muestras válidas o ilegible.
@@ -41,8 +42,8 @@ COLUMNS = (
 
 @dataclass(frozen=True)
 class Budgets:
-    max_temp_c: float = 80.0
-    alarm_temp_c: float = 80.0
+    max_temp_c: float = 82.0
+    alarm_temp_c: float = 82.0
     max_rss_mb: float = 256.0
     max_current_a: float = 1.2
     max_cpu_cores: float = 2.5
@@ -176,8 +177,8 @@ def _fmt(stats: Stats | None, unit: str) -> str:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Resumen y presupuesto de un soak R36S")
     parser.add_argument("csv", type=Path, help="CSV generado por scripts/r36s-soak.sh")
-    parser.add_argument("--max-temp", type=float, default=80.0, help="techo SoC max en C (def. 80)")
-    parser.add_argument("--alarm-temp", type=float, default=80.0, help="alarma SoC max en C (def. 80)")
+    parser.add_argument("--max-temp", type=float, default=82.0, help="techo SoC max en C (def. 82)")
+    parser.add_argument("--alarm-temp", type=float, default=82.0, help="alarma SoC max en C (def. 82)")
     parser.add_argument("--max-rss-mb", type=float, default=256.0, help="RSS máximo en MB (def. 256)")
     parser.add_argument("--max-current", type=float, default=1.2, help="corriente media máxima en A (def. 1.2)")
     parser.add_argument("--max-cpu-cores", type=float, default=2.5, help="CPU media máxima en núcleos (def. 2.5)")

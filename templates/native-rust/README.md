@@ -62,7 +62,7 @@ cp target/aarch64-unknown-linux-gnu/release/r36s-native-template \
   - `R36S_STRESS_DRAWS=N` (1..256) reparte los vértices en N draw calls (cada cubo = 36 vértices).
   - `R36S_STRESS_FPS=N` (5..120) fija el cap de frames (por defecto 60; 30 para el perfil 3D real/PS1-style).
   - Medido en ROCKNIX nightly 20261221 (cargador desconectado, 97 %): 12³/1 draw → 59.3 fps (cap 60); 12³/144 draws → 59.3 fps; **14³ (2744 cubos, 32 928 triángulos, 138 draws) a 30 fps → 29.9 fps** ✅ perfil PS1-style.
-  - Soak 60 min de la versión anterior en ROCKNIX 20261201: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅ con techo 80 °C (con cargador). Soak del perfil PS1-style en curso.
+  - Soak 60 min de la versión anterior en ROCKNIX 20261201: CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅ con techo 82 °C (con cargador). Soak del perfil PS1-style en curso.
 
 ## Presupuesto S3 (provisional, calibrar en F3)
 

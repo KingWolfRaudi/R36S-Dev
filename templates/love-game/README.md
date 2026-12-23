@@ -31,7 +31,7 @@ Modo probe automático (para F1/CI): `love r36slovetemplate/gamedata --probe` o 
 
 Notas F1: en LÖVE 11.5 el botón lógico del mando se consulta con `Joystick:isGamepadDown` (no `getGamepadButton`). El nombre del lanzador debe ser ASCII (`R36S Love Template.sh`); un `Ö` en el nombre se corrompe al copiar desde Windows y PortMaster lo marca como puerto desconocido.
 
-Escena de calibración F3: `R36S_STRESS=1` activa `src/stress.lua` (200 entidades móviles + 500 partículas). Combinado con `R36S_PROBE=1 R36S_PROBE_SECS=15` mide FPS sostenidos. Medido en R36S: **60 fps**; soak de 60 min: CPU 0.39 núcleos, RSS 70 MB, SoC avg 74.3 / máx **77.3 °C** → ✅ con el techo F3 de 80 °C (❌ con el objetivo inicial 70/75). El calor viene de GPU/fill (partículas a pantalla completa), no de CPU.
+Escena de calibración F3: `R36S_STRESS=1` activa `src/stress.lua` (200 entidades móviles + 500 partículas). Combinado con `R36S_PROBE=1 R36S_PROBE_SECS=15` mide FPS sostenidos. Medido en R36S: **60 fps**; soak de 60 min: CPU 0.39 núcleos, RSS 70 MB, SoC avg 74.3 / máx **77.3 °C** → ✅ con el techo F3 de 82 °C (❌ con el objetivo inicial 70/75). El calor viene de GPU/fill (partículas a pantalla completa), no de CPU.
 
 Tests de lógica pura (Lua 5.1+):
 

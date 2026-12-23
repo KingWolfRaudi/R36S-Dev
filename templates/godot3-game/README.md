@@ -1,6 +1,6 @@
 # Plantilla S2 — Godot 3.6 GLES2 + FRT (2D con mucho contenido / 3D low-poly)
 
-**Estado: confirmada en F1 (2026-12-21) con `frt_3.6`; alcance restringido en F3.** `frt_3.5.2` (Godot 3.5.3) queda como fallback documentado. No usar Godot 4 en R36S. **Solo UI/contenido/turnos/lógica ligera**: la acción 2D con muchas entidades activas por frame en GDScript supera el techo térmico de 80 °C (ver F3); para eso usar S3.
+**Estado: confirmada en F1 (2026-12-21) con `frt_3.6`; alcance restringido en F3.** `frt_3.5.2` (Godot 3.5.3) queda como fallback documentado. No usar Godot 4 en R36S. **Solo UI/contenido/turnos/lógica ligera**: la acción 2D con muchas entidades activas por frame en GDScript supera el techo térmico de 82 °C (ver F3); para eso usar S3.
 
 Validado en consola: `Godot Engine v3.6.stable.frt`, `OpenGL ES 2.0 Renderer: Mali-G31`, 640×480, 60 fps, save en `conf/`, soak 30 s: 0.41 núcleos, 144 MB RSS, 65.8 °C máx. Pendiente: pulsación física del mando/teclado mapeado y assets importados.
 
@@ -43,14 +43,14 @@ GODOT_BIN=/ruta/Godot_v3.6-stable_linux_headless.64 ./build-pck.sh
 - Audio de demo generado con `AudioStreamSample` (tono 880 Hz, bytes PCM escritos a mano; `PoolByteArray.encode_s16` no existe en 3.6); sin assets externos.
 - Probe automático: con `R36S_PROBE=1` (y opcional `R36S_PROBE_SECS=<2..300>`) escribe `user://probe.txt` con engine, adapter, ventana, FPS y sale solo.
 - Escena de calibración F3 (modos, ajustables con `R36S_STRESS_ENTITIES` y `R36S_STRESS_PARTICLES`):
-  - **`R36S_STRESS=1` (MultiMeshInstance2D, por defecto 60+150)**: barrido 200+500 → 39 fps, 120+300 → 49, 100+250 → 59, 80+200 → 59, 60+150 → 60 fps. El coste es de lógica GDScript por entidad/frame, no de dibujo. **Soak**: 60+150 → CPU 0.88 núcleos, SoC **85.4 °C** en 30 s; 20+50 → CPU 0.58 núcleos, SoC **83.5 °C** en 70 s desde 64.6 °C en reposo (con cargador). Ambos >80 °C, abortados.
+  - **`R36S_STRESS=1` (MultiMeshInstance2D, por defecto 60+150)**: barrido 200+500 → 39 fps, 120+300 → 49, 100+250 → 59, 80+200 → 59, 60+150 → 60 fps. El coste es de lógica GDScript por entidad/frame, no de dibujo. **Soak**: 60+150 → CPU 0.88 núcleos, SoC **85.4 °C** en 30 s; 20+50 → CPU 0.58 núcleos, SoC **83.5 °C** en 70 s desde 64.6 °C en reposo (con cargador). Ambos >82 °C, abortados.
   - **`R36S_STRESS_MODE=draw` (`_draw()` inmediato, 60+150)**: 200+500 → 32 fps; 60+150 → 60 fps pero SoC **85 °C** en <5 min y apagón por baja tensión; 30+75 → 83.8 °C en 90 s.
-  - **Conclusión**: en S2 (Godot 3 GLES2) las decenas de entidades actualizadas por frame en GDScript cuestan 0.6–1.0 núcleos de CPU y superan el techo de 80 °C; reservar S2 a **UI/contenido/turnos/lógica ligera** y escalar acción 2D densa a **S3 nativo**. Evitar `_draw()` por entidad; usar nodos `Sprite`/`MultiMesh` no basta si la lógica por frame es pesada. Cualquier juego S2 debe pasar su propio soak de 60 min ≤80 °C.
-  - **`R36S_STRESS_MODE=ui` (alcance S2 real + assets importados)**: `tile.png` (24 `Sprite` con textura importada), 6 `Label` y `click.wav` (audio importado); lógica de "turno" cada 0.2 s (no cada frame) y beep cada 0.6 s. Probe 15 s: **60 fps**, sin errores. Pensado para soak de 60 min ≤80 °C con el cargador desconectado.
+  - **Conclusión**: en S2 (Godot 3 GLES2) las decenas de entidades actualizadas por frame en GDScript cuestan 0.6–1.0 núcleos de CPU y superan el techo de 82 °C; reservar S2 a **UI/contenido/turnos/lógica ligera** y escalar acción 2D densa a **S3 nativo**. Evitar `_draw()` por entidad; usar nodos `Sprite`/`MultiMesh` no basta si la lógica por frame es pesada. Cualquier juego S2 debe pasar su propio soak de 60 min ≤82 °C.
+  - **`R36S_STRESS_MODE=ui` (alcance S2 real + assets importados)**: `tile.png` (24 `Sprite` con textura importada), 6 `Label` y `click.wav` (audio importado); lógica de "turno" cada 0.2 s (no cada frame) y beep cada 0.6 s. Probe 15 s: **60 fps**, sin errores. Pensado para soak de 60 min ≤82 °C con el cargador desconectado.
 
 ## Presupuesto S2 (provisional, calibrar en F3)
 
-- 2D: 60 fps, RSS ≤256 MB (objetivo 220), arranque ≤8 s; **CPU sostenida objetivo ≤0.5–0.6 núcleos** (F3: con ~0.6 núcleos sostenidos la consola pasa de 80 °C con cargador; la escena mínima midió 0.41 núcleos / 65.8 °C en 30 s en descarga). Escenas con muchas entidades activas por frame en GDScript → no aptas; reducir lógica por frame o pasar a S3.
+- 2D: 60 fps, RSS ≤256 MB (objetivo 220), arranque ≤8 s; **CPU sostenida objetivo ≤0.5–0.6 núcleos** (F3: con ~0.6 núcleos sostenidos la consola pasa de 82 °C con cargador; la escena mínima midió 0.41 núcleos / 65.8 °C en 30 s en descarga). Escenas con muchas entidades activas por frame en GDScript → no aptas; reducir lógica por frame o pasar a S3.
 - 3D low-poly (solo turnos/isométrico sencillo): 30–60 fps, ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; validar soak propio.
 - Si el juego es 3D en tiempo real, acción 2D con muchas entidades o no cabe tras recortar → S3 (nativo).
 

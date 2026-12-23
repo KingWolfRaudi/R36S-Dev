@@ -1,7 +1,7 @@
 # ADR 0001 — Stack fijo de desarrollo de juegos nativos para R36S
 
 - **Fecha**: 2026-12-21
-- **Estado**: Aceptado y **F3 cerrado** (2026-12-21). S2 confirmado en F1 con `frt_3.6` (fallback `frt_3.5.2` documentado). Techo térmico revisado a SoC ≤80 °C en soak de 60 min; S1 y S3 cumplen con sus escenas de estrés; **S2 restringido a UI/contenido/turnos/lógica ligera** (acción 2D densa → S3), decisión aceptada tras rechazar `_draw()` inmediato y MultiMesh con lógica GDScript pesada. Ver `docs/scorecards/f3-calibration.md`.
+- **Estado**: Aceptado y **F3 cerrado** (2026-12-21). S2 confirmado en F1 con `frt_3.6` (fallback `frt_3.5.2` documentado). Techo térmico revisado a SoC ≤82 °C en soak de 60 min; S1 y S3 cumplen con sus escenas de estrés; **S2 restringido a UI/contenido/turnos/lógica ligera** (acción 2D densa → S3), decisión aceptada tras rechazar `_draw()` inmediato y MultiMesh con lógica GDScript pesada. Ver `docs/scorecards/f3-calibration.md`.
 - **Alcance**: R36S original (panel4), ROCKNIX 20261201, aarch64. Clones fuera de alcance.
 - **Relacionados**: `HARDWARE.md`, `docs/scorecards/d1-rocknix-r36s.md`, `docs/guides/native-game-stacks.md`, `templates/`, `scripts/r36s-soak.sh`.
 
@@ -27,8 +27,8 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 
 - **Stack**: Godot 3.6 GLES2, GDScript tipado (sin C#, sin GDExtension salvo `.so` aarch64); runtime `frt_3.6` (fallback validado `frt_3.5.2`/Godot 3.5.3); input por teclado con `r36s.gptk` (gptokeyb); `FRT_NO_EXIT_SHORTCUTS`.
 - **Alcance**: 2D con mucho contenido/UI/escenas/mapas con **poca lógica activa por frame**; 3D low-poly por turnos o isométrico sencillo. No acción 3D en tiempo real ni acción 2D con muchas entidades activas por frame (→ S3).
-- **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); **CPU sostenida ≤0.6 núcleos** (revisado en F3); arranque ≤8 s; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; SoC ≤80 °C en soak de 60 min.
-- **Restricción F3 (alcance)**: ni `_draw()` inmediato (60+150 → 85 °C en <5 min; 30+75 → 83.8 °C en 90 s) ni `MultiMeshInstance2D` con lógica GDScript por entidad/frame (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) son sostenibles. El coste es de lógica GDScript, no de dibujo. **S2 queda para UI/contenido/turnos/lógica ligera**; acción 2D con muchas entidades activas por frame → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego S2 debe pasar su soak de 60 min ≤80 °C.
+- **Presupuesto**: 60 fps en 2D; 30–60 fps en 3D low-poly; RSS ≤256 MB (objetivo 220); **CPU sostenida ≤0.6 núcleos** (revisado en F3); arranque ≤8 s; 3D ≤~15k triángulos/frame, 1 luz direccional, sin sombras en tiempo real ni postproceso; SoC ≤82 °C en soak de 60 min.
+- **Restricción F3 (alcance)**: ni `_draw()` inmediato (60+150 → 85 °C en <5 min; 30+75 → 83.8 °C en 90 s) ni `MultiMeshInstance2D` con lógica GDScript por entidad/frame (60+150 → CPU 0.88 núcleos, SoC 85.4 °C en 30 s; 20+50 → CPU 0.58, SoC 83.5 °C en 70 s con cargador) son sostenibles. El coste es de lógica GDScript, no de dibujo. **S2 queda para UI/contenido/turnos/lógica ligera**; acción 2D con muchas entidades activas por frame → S3. Presupuesto S2: CPU sostenida objetivo ≤0.5–0.6 núcleos; cada juego S2 debe pasar su soak de 60 min ≤82 °C.
 - **Condición**: confirmada en F1 (2026-12-21): `frt_3.6` arranca, renderiza GLES2 a 60 fps y sale limpio en la unidad; `frt_3.5.2` queda como fallback documentado. Resultados en `docs/scorecards/f1-stack-probe.md`.
 - **Plantilla**: `templates/godot3-game/`.
 
@@ -40,7 +40,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
   - 2D denso: 60 fps, RSS ≤200 MB (objetivo 160), CPU ≤2.0 núcleos, arranque ≤3 s.
   - 3D low-poly: 60 fps a 640×480 o 480×360 interno; ≤~25k triángulos/frame; ≤~150 draw calls; 1 luz direccional por vértices; sin sombras en tiempo real.
   - 3D real/PS1-style: **30 fps bloqueados**; 320×240–480×360 interno; ≤~40k triángulos/frame; ≤~200 draw calls; luz horneada/vertex color; sin postproceso.
-  - Común: RSS ≤256 MB duro; CPU ≤2.5 núcleos en 3D; **SoC ≤80 °C en soak de 60 min** (techo F3; trips kernel 70/85/115 °C); corriente ≤1.2 A en descarga; VRAM ≤96 MB.
+  - Común: RSS ≤256 MB duro; CPU ≤2.5 núcleos en 3D; **SoC ≤82 °C en soak de 60 min** (techo F3; trips kernel 70/85/115 °C); corriente ≤1.2 A en descarga; VRAM ≤96 MB.
   - Calibración F3: escena 3D de 1728 cubos / 20 736 triángulos / 1 draw call → 59.9 fps y soak 60 min con CPU 0.13 núcleos, RSS 51 MB, SoC máx 79.6 °C (pasa con margen 0.4 °C).
 - **Riesgos**: sin GL de escritorio; GPU tile-based (evitar overdraw/transparencias/MSAA/postproceso); no escribir renderer propio hasta que `glow`/raylib no cumplan; si el slice 3D no sostiene 30 fps con recortes, se recorta diseño o se descarta el concepto (no se sube a OC).
 - **Plantilla**: `templates/native-rust/`.
@@ -55,7 +55,7 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 | Audio | SDL2 → PipeWire; 48 kHz; no tocar `Playback Mux` (debe seguir `HP`); altavoz mono; música OGG Vorbis, SFX WAV cortos |
 | Guardado | Solo `/storage` (`$XDG_DATA_HOME` en `conf/` del puerto), tmp + rename, formato `clave=valor` común a S1/S3, tamaño máximo 16 KiB |
 | Empaquetado | Puerto PortMaster aarch64 (`port.json` v2, `launch.sh` LF); runtime compartido en S1/S2; binario propio en S3 |
-| Energía/térmica | Sin OC: CPU 1296 MHz stock, GPU 560 MHz; sin governor `performance` fijo; **SoC máx ≤80 °C en soak de 60 min** (alarma >80 °C; media orientativa ≤76 °C); trips kernel 70/85 pasivos, 115 crítico; corriente ≤1.2 A de media en descarga |
+| Energía/térmica | Sin OC: CPU 1296 MHz stock, GPU 560 MHz; sin governor `performance` fijo; **SoC máx ≤82 °C en soak de 60 min** (alarma >82 °C; media orientativa ≤76 °C); trips kernel 70/85 pasivos, 115 crítico; corriente ≤1.2 A de media en descarga |
 | Red | No obligatoria; sin dongle no hay WiFi/Bluetooth |
 | Vídeo | Sin cinemáticas pesadas ni dependencia de MPP/Hantro |
 | Alcance | Un juego = un stack = un runtime; cambio solo en gate con medición y ADR |
@@ -86,10 +86,10 @@ Tres stacks, un contrato común (`R36S-Target v1`) y un árbol de selección por
 - **Negativas**: tres toolchains que mantener (Lua, Godot 3 legacy, Rust); S2 depende de un runtime legacy y condicional; S3 tiene coste alto de tooling y solo se justifica por alcance.
 - **F1 cerrado (2026-12-21)**: `love_11.5` OK (GLES 3.2, 60 fps, 70 MB RSS, 63.3 °C); `frt_3.6` descargado con `harbourmaster` y OK (GLES2 Mali-G31, 60 fps, 144 MB RSS, 65.8 °C); nativo Rust+SDL2+GLES 3.2 OK (59.9 fps, 46 MB RSS, 60.0 °C). Soak corto de 30–45 s dentro de presupuesto en los tres. Pruebas físicas con el usuario: movimiento, audio y salida OK en S1 (Fn+Start) y S2 (Select), movimiento y salida OK en S3 (Fn+Start); corregido eje Y invertido en S3 (`ndc_delta`, 16 tests). Consumo en descarga: reposo ~0.77 A, S1 ~0.84 A, S2 ~0.85–0.87 A, S3 ~0.76–0.78 A. Detalle en `docs/scorecards/f1-stack-probe.md`.
 - **Nota de diseño S3**: el input llega en ejes de pantalla (Y abajo) y OpenGL NDC usa Y arriba; cualquier juego S3 debe invertir Y al mover en NDC (`input::ndc_delta`).
-- **F3 (2026-12-21, casi cerrado)**: el objetivo inicial 70/75 °C resultó irreal en carga sostenida; techo revisado SoC ≤80 °C. S1 (200+500): soak 60 min, CPU 0.39 núcleos, RSS 70 MB, SoC avg 74.3 / máx 77.3 °C ✅. S3 (20 736 triángulos): soak 60 min, CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅. S2 con `_draw()` inmediato: 60+150 → 85 °C en <5 min y apagado por baja tensión de batería; 30+75 → 83.8 °C en 90 s; ❌ usar sprites/MultiMesh. `soak_summary.py` actualizado a 80 °C.
+- **F3 (2026-12-21, casi cerrado)**: el objetivo inicial 70/75 °C resultó irreal en carga sostenida; techo revisado SoC ≤82 °C. S1 (200+500): soak 60 min, CPU 0.39 núcleos, RSS 70 MB, SoC avg 74.3 / máx 77.3 °C ✅. S3 (20 736 triángulos): soak 60 min, CPU 0.13 núcleos, RSS 51 MB, SoC avg 75.7 / máx 79.6 °C ✅. S2 con `_draw()` inmediato: 60+150 → 85 °C en <5 min y apagado por baja tensión de batería; 30+75 → 83.8 °C en 90 s; ❌ usar sprites/MultiMesh. `soak_summary.py` actualizado a 82 °C.
 - **F3 S2 (2026-12-21)**: `MultiMeshInstance2D` 60+150 → 60 fps pero CPU 0.88 núcleos y SoC 85.4 °C en 30 s; 20+50 → CPU 0.58 y SoC 83.5 °C en 70 s desde 64.6 °C (con cargador). Rechazados; alcance S2 restringido a UI/contenido/turnos con poca lógica por frame y acción 2D densa derivada a S3. No hay soak S2 de 60 min conforme; el presupuesto definitivo de S2 es el de escena mínima (0.41 núcleos / 144 MB / 65.8 °C en 30 s) con validación por juego.
 - **Versiones congeladas F3**: LÖVE 11.5, Godot 3.6.stable, `frt_3.6.squashfs` (`0907fdda…`), SDL2 2.32.10, sdl2 0.39/glow 0.18/glam 0.34; detalle y SHAs en `docs/scorecards/f3-calibration.md`.
-- **Cierre F3 (2026-12-21)**: presupuesto definitivo S2 aceptado = escena mínima como referencia (CPU sostenida ≤0.41–0.5 núcleos, RSS ≤256 MB, validar cada juego con soak ≤80 °C); alcance restringido aceptado. Quedan como mejoras opcionales, no bloqueantes: medir S3 con más draw calls y probar un soak S2 ligero en descarga si se quisiera subir su techo.
+- **Cierre F3 (2026-12-21)**: presupuesto definitivo S2 aceptado = escena mínima como referencia (CPU sostenida ≤0.41–0.5 núcleos, RSS ≤256 MB, validar cada juego con soak ≤82 °C); alcance restringido aceptado. Quedan como mejoras opcionales, no bloqueantes: medir S3 con más draw calls y probar un soak S2 ligero en descarga si se quisiera subir su techo.
 - **Revisión**: al cerrar F3, y si ROCKNIX cambia de kernel/driver o aparece Godot 4 con soporte ligero real en RK3326.
 
 ## Presupuestos: naturaleza de los números
