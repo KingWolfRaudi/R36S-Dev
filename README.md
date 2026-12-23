@@ -25,6 +25,7 @@ docs/adr/                 # decisiones de arquitectura (stack nativo v1)
 docs/scorecards/          # resultados D1/F0, F1 (pendiente)
 assets/overlays/          # DTBO verificados (panel r36s-panel4)
 templates/                # plantillas de juego: love-game (S1), godot3-game (S2), native-rust (S3)
+games/                    # juegos: castlevania-slice (vertical slice 2D acción, S1 LÖVE 11.5)
 scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.py, validate_templates.py
 ```
 
@@ -39,6 +40,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [ADR 0001 — Stack nativo R36S](docs/adr/0001-stack-nativo-r36s.md): decisión, contrato `R36S-Target v1`, presupuestos y alternativas descartadas.
 - [Guía de stacks de juego nativo](docs/guides/native-game-stacks.md): selector por estilo/alcance, reglas por stack, soak y arranque de un juego.
 - [Plantillas de juego](templates/README.md): S1 LÖVE, S2 Godot 3.6/FRT, S3 Rust nativo + telemetría.
+- [Vania Slice — vertical slice Castlevania-like (S1)](games/castlevania-slice/README.md): jugador (correr/saltar/latigazo), 2 salas enlazadas, enemigos, pinchos, meta, guardado, input portable, probe y 28 tests puros.
 - [F1 — Probe de runtimes](docs/scorecards/f1-stack-probe.md): resultados en consola de S1/S2/S3 + datos en `docs/scorecards/f1-data/`.
 
 ## Build rápido (WSL Ubuntu)
