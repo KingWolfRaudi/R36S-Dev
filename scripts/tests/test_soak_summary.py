@@ -64,6 +64,27 @@ class SoakSummaryTests(unittest.TestCase):
         path = self._write([row(0), row(5), row(10)])
         self.assertEqual(run_main([str(path)]), 0)
 
+    def test_integra_energia_por_trapecio(self) -> None:
+        rows = [
+            {"elapsed_s": "0", "current_a": "1.0", "voltage_v": "4.0"},
+            {"elapsed_s": "1800", "current_a": "1.0", "voltage_v": "4.0"},
+            {"elapsed_s": "3600", "current_a": "1.0", "voltage_v": "3.6"},
+        ]
+        ah, wh = soak_summary.integrate_energy(rows)
+        self.assertAlmostEqual(ah, 1.0, places=6)
+        self.assertAlmostEqual(wh, 3.9, places=6)
+
+    def test_integra_energia_ignora_huecos_y_celdas_invalidas(self) -> None:
+        rows = [
+            {"elapsed_s": "0", "current_a": "1.0", "voltage_v": "4.0"},
+            {"elapsed_s": "10", "current_a": "", "voltage_v": "4.0"},
+            {"elapsed_s": "20", "current_a": "1.0", "voltage_v": "4.0"},
+            {"elapsed_s": "20", "current_a": "1.0", "voltage_v": "4.0"},
+            {"elapsed_s": "9000", "current_a": "1.0", "voltage_v": "4.0"},
+        ]
+        ah, wh = soak_summary.integrate_energy(rows)
+        self.assertEqual((ah, wh), (0.0, 0.0))
+
     def test_techo_termico_f3(self) -> None:
         # Techo operativo F3 (revisado 2026-12-23): max 82 C (alarma >82 C).
         path = self._write([row(0, soc="60.0"), row(5, soc="82.5")])

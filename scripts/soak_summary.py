@@ -148,6 +148,35 @@ def summarize(rows: Iterable[dict[str, str]]) -> dict[str, Stats | None]:
     }
 
 
+def integrate_energy(rows: Iterable[dict[str, str]]) -> tuple[float, float]:
+    """Integra carga (Ah) y energía (Wh) por trapecio sobre las muestras.
+
+    - Solo tramos consecutivos con elapsed_s y current_a válidos.
+    - Ignora huecos de más de 3600 s entre muestras (no extrapola).
+    - La corriente del CSV de soak es absoluta (descarga); para capacidad de
+      batería usar un CSV tomado en descarga.
+    """
+    charge_ah = 0.0
+    energy_wh = 0.0
+    prev: tuple[float, float, float | None] | None = None
+    for row in rows:
+        t = _to_float(row.get("elapsed_s"))
+        current = _to_float(row.get("current_a"))
+        voltage = _to_float(row.get("voltage_v"))
+        if t is None or current is None:
+            prev = None
+            continue
+        if prev is not None:
+            t0, i0, v0 = prev
+            dt = t - t0
+            if 0.0 < dt <= 3600.0:
+                charge_ah += (i0 + current) * 0.5 * dt / 3600.0
+                if v0 is not None and voltage is not None:
+                    energy_wh += ((i0 * v0) + (current * voltage)) * 0.5 * dt / 3600.0
+        prev = (t, current, voltage)
+    return charge_ah, energy_wh
+
+
 def check_budgets(summary: dict[str, Stats | None], budgets: Budgets) -> list[str]:
     violations: list[str] = []
     soc = summary.get("soc_c")
@@ -209,6 +238,8 @@ def main(argv: list[str] | None = None) -> int:
     print(f"SoC:    {_fmt(summary['soc_c'], 'C')}")
     print(f"GPU:    {_fmt(summary['gpu_c'], 'C')}")
     print(f"Bateria:{_fmt(summary['current_a'], 'A')}")
+    charge_ah, energy_wh = integrate_energy(rows)
+    print(f"Energia: {charge_ah:.3f} Ah / {energy_wh:.2f} Wh")
 
     budgets = Budgets(
         max_temp_c=args.max_temp,
