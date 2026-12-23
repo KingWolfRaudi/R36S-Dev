@@ -1,7 +1,7 @@
 # F3 — Calibración de presupuestos y soak de 60 min por stack
 
 - **Fecha**: 2026-12-21 (11:30 → 13:55, hora consola).
-- **Estado**: ✅ **Cerrado (2026-12-21)**; **techo actualizado a SoC ≤82 °C y aceptado el 2026-12-23**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado**; S2 rechazado térmicamente con `_draw()` y MultiMesh pesado (hasta 85.4 °C). Decisión aceptada: **S2 restringido a UI/contenido/turnos con poca lógica por frame** (soak UI 60 min en descarga: máx 81.5 °C, dentro de 82 °C); acción 2D densa → S3. Versiones/SHAs congelados abajo.
+- **Estado**: ✅ **Cerrado (2026-12-21)**; **techo actualizado a SoC ≤82 °C y aceptado el 2026-12-23**. Soak 60 min completado en S1 y S3 con el **presupuesto térmico revisado**; S2 rechazado térmicamente con `_draw()` y MultiMesh pesado (hasta 85.4 °C). Decisión aceptada: **S2 restringido a UI/contenido/turnos con poca lógica por frame** (soak UI 60 min en descarga: máx 81.5 °C, dentro de 82 °C); acción 2D densa → S3. Versiones/SHAs congelados abajo. **Opcionales F3 (2026-12-22/23) completados**: S2 UI 60 min ✅ (máx 81.5 °C), S3 PS1-style 60 min ✅ (máx 79.2 °C), S3 multi-draw 144 draws ✅, audio SDL2/PipeWire confirmado físicamente ✅, guardia de baja tensión validada en real ✅.
 - **Escenas**: modos `R36S_STRESS` en las tres plantillas (S1 `src/stress.lua`, S2 `main.gd`, S3 `main.rs`). Datos en `docs/scorecards/f3-data/`.
 
 ## Presupuesto térmico revisado (decisión F3)
@@ -109,14 +109,14 @@ La consola se actualizó a **ROCKNIX nightly `20261221`** (kernel 7.1.2 build 20
 
 ### S3 — audio SDL2, multi-draw y perfil PS1-style 30 fps
 
-- **Audio** (`AUDIO=driver:pulseaudio freq=48000 channels=1 samples=4000 queued=true`): cola SDL2 `AudioQueue<i16>` mono 48 kHz → PipeWire/ALSA; beep de 880 Hz al arrancar y al pulsar **A**. Audibilidad física pendiente de confirmación del usuario.
+- **Audio** (`AUDIO=driver:pulseaudio freq=48000 channels=1 samples=4000 queued=true`): cola SDL2 `AudioQueue<i16>` mono 48 kHz → PipeWire/ALSA; beep de 880 Hz al arrancar y al pulsar **A**. **Audibilidad confirmada físicamente por el usuario (2026-12-23)**.
 - **Cap de frame**: 60 fps por defecto con espera explícita (no depender solo de vsync; en ROCKNIX nightly el vsync dejaba correr a ~75 fps). `R36S_STRESS_FPS` ajusta el cap.
 - **Multi-draw** (`R36S_STRESS_DRAWS`): 144 draw calls con 20 736 triángulos → **59.3 fps** (idéntico a 1 draw call). Los draw calls no son cuello de botella a este nivel; presupuesto ≤150 draw calls validado en rendimiento.
 - **Perfil 3D real/PS1-style** (`R36S_STRESS_GRID=14 R36S_STRESS_DRAWS=144 R36S_STRESS_FPS=30`): 2744 cubos, **32 928 triángulos**, 138 draw calls → **29.9 fps** medios con cap 30 ✅ (≤40k tris, ≤200 draws, 30 fps bloqueados).
-- **Soak PS1-style en descarga: 38 min de 60, cortado por la guardia de tensión** (`f3-data/soak-opt-s3ps1.csv`, 00:13:05 → 00:51:03, 2256 s, 226 muestras válidas + 1 `lowbat`, batería 70 % → 53 % de gauge pero celda a 3.293 V con ~0.9–1.1 A):
-  - CPU 0.20–0.25 (avg **0.23**) núcleos; RSS 57.4–59.4 (avg 58.4) MB; corriente avg **0.90 A** (p95 1.04, máx 1.10).
-  - SoC min 75.0 / avg **78.35** / p95 **79.6** / máx **80.8 °C**; GPU avg 77.0 / máx 78.8 °C.
-  - **`r36s-soak.sh` cortó a los 2256 s** al leer `voltage_avg=3.293 V` (< 3.30 V) y escribió la fila `lowbat` (código 4). `soak_summary.py` lo reporta como violación. La guardia funcionó: evitó otro apagón por celda agotada (el gauge marcaba 53 % cuando la celda ya estaba en 3.29 V).
-  - **Veredicto**: ✅ térmicamente con el techo de 82 °C (máx 80.8 °C; p95 79.6; avg 78.35; 5 de 226 muestras >80 pero ninguna >82). **Soak incompleto** (38/60 min): pendiente repetirlo en descarga desde batería cargada al 100 % para completar la hora.
+- **Primer intento PS1-style (2026-12-22/23): 38 min de 60, cortado por la guardia de tensión** (`f3-data/soak-opt-s3ps1.csv`, 00:13:05 → 00:51:03, 2256 s, 226 muestras válidas + 1 `lowbat`, batería 70 % → 53 % de gauge pero celda a 3.293 V con ~0.9–1.1 A): CPU 0.23 núcleos, RSS 58.4 MB, SoC avg 78.35 / máx 80.8 °C, GPU máx 78.8 °C, corriente avg 0.90 A. La guardia de 3.30 V cortó y escribió `lowbat` (código 4), evitando otro apagón.
+- **Soak definitivo PS1-style en descarga: 60 min completos** (`f3-data/soak-opt-s3ps1b.csv`, 2026-12-23 03:42:30 → 04:42:40, 359 muestras, 0 `dead`, 0 `lowbat`, rc=0; ROCKNIX nightly `20261223`, binario directo sin PortMaster; batería 100 % → 80 %, 3.93 → 3.55 V):
+  - CPU 0.21–0.24 (avg **0.23**) núcleos; RSS 57.0–59.5 (avg **58.0**) MB; MemAvailable avg 630 MB; corriente avg **0.877 A** (p95 1.009, máx 1.049; ≤1.2 ✅).
+  - SoC min 68.8 / avg **76.58** / p95 **78.1** / máx **79.2 °C**; GPU avg 75.48 / p95 76.9 / máx 77.7 °C. **0 muestras >80 °C**; cruza 70 °C a los 10 s, >75 °C a los ~4 min 20 s, estable en 76–79 °C.
+  - **Veredicto**: ✅ **completo y conforme al techo de 82 °C** (margen 2.8 °C), 30 fps bloqueados (29.9 fps medidos), 32 928 triángulos y 138 draw calls.
 - Nota: los soaks de esta tanda se hicieron **en descarga** para no sumar el calor de carga; el guard de tensión protege si la celda baja de 3.30 V.
-- **Estado de batería tras la tanda** (01:07): 47 %, `Not charging`, +0.20 A, `voltage_avg=3.10 V`; celda muy baja — dejar cargando antes de cualquier otra prueba.
+- **Estado de batería tras la tanda** (01:07 del 23): 47 %, `Not charging`, +0.20 A, `voltage_avg=3.10 V`; cargada después al 100 % antes del soak definitivo. Sigue aplicando la regla práctica: tratar ≤55–60 % de gauge como baja para sesiones a ~0.9 A.
