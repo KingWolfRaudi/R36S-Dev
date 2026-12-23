@@ -56,8 +56,20 @@ Artefactos: `ROCKNIX-image-RK3326-20261221` (2.65 GB), `ROCKNIX-update-...`, `RO
 - Con emparejamiento rehecho, **Desktop desde ES bajo KWin funciona completo: vídeo, audio, gamepad y salida**.
   Backup de claves cliente en `E:\r36s\backup\moonlight-cache\`.
 
+## Validado tras la primera validación (usuario, 2026-12-22)
+- **Suspensión (`systemctl suspend`, modo `mem`)**: la consola se suspende y **despierta con el botón Power**;
+  tras reanudar, todo sigue operativo.
+- **PortMaster**: un port probado en esta imagen funciona sin problemas (KWin/`es-run`).
+- **Aviso de actualización**: ES muestra actualización disponible porque `update.rocknix.org` (endpoint
+  de ROCKNIX upstream) responde al build `20261221 nightly` con la nightly oficial
+  `nightly-20261222` → `ROCKNIX-RK3326.aarch64-20261222.tar` (repo `ROCKNIX/distribution-nightly`).
+  - **No aplicarla si queremos conservar la capa**: la OTA oficial sustituye KERNEL/SYSTEM y perderíamos
+    `/usr/bin/r36s-pad-agent`, `/etc/swap.conf` (zram 512) y posiblemente el FDT por defecto; además
+    arrastra el bug ADC R33S de upstream. El updater no conoce nuestro fork (`KingWolfRaudi/RocknixR36S`).
+  - Para actualizar base: `git merge` de upstream `next` en el fork, mantener capa, rebuild y reflashear
+    (o, si se aplica la OTA, reaplicar capa y `device-switch r36s`).
+
 ## Pendiente de validar en esta imagen (requiere usuario)
-- Emulación PS1/PSP + PortMaster + mando físico bajo KWin/`es-run`.
-- `Fn+Start` del agente y pruebas de juego con `r36s-pad-agent` (sin cambios en binario; ya verificado en imagen anterior).
-- Repetir prueba de suspensión/sleep.
+- Emulación PS1/PSP en esta imagen nueva (en la anterior 20261201 funcionaban PS1 y PSP).
+- `Fn+Start` del agente y pruebas de juego con `r36s-pad-agent` (sin cambios en binario; sha idéntico al verificado físicamente).
 - Push del fork (`040671d`, FDT r36s por defecto en extlinux) + rebuild para que una SD recién flasheada arranque como R36S sin `device-switch`.
