@@ -13,6 +13,7 @@ Biblioteca de desarrollo, herramientas y documentación para la consola **R36S**
 - [Batería (medido 2026-12-23)](docs/scorecards/f3-calibration.md): **≈1.19 Ah / 4.33 Wh útiles de 100 % a 3.30 V (~36 % de 3.4 Ah de diseño)**; ~1.4 h a 0.85 A; el gauge de % no es fiable (cortó al 71 %), usar tensión bajo carga ≈3.3 V o la guardia de `r36s-soak.sh`; sustituir celda para sesiones largas.
 - **S1 Vania Slice + web**: vertical slice Castlevania-like probado en PC y R36S (60 fps con cap explícito, 2 salas + meta, 28 tests). Spike web con **love.js 11.5** ejecutó el mismo `.love` sin cambios a 60 fps (GLES2/WebGL1, `docs/guides/web-lovejs-spike.md`); audio/fullscreen tras gesto, gamepad real, táctil y carga densa pendientes de validar para web.
 - **Decisión roguelike de acción (Dead Cells-like, 2026-12-23)**: **S1 LÖVE 11.5**, porque la web es para otros títulos y S1 ya cubre acción 2D con 200 entidades + 500 partículas (máx 77.3 °C). S2 descartado para acción en tiempo real; S3 solo si el slice supera presupuesto. Guía de arranque en `docs/guides/roguelike-s1-handoff.md`.
+- **Nueva Tarsia — MVP roguelike S1 (2026-12-23)**: `games/nueva-tarsia/` — aldea en ruinas, hombre lobo (garra, rodada, parry, aullido, amuleto), grafo de 9 nodos ensamblado de 18 salas hechas a mano (semilla + backtracking), aldeano/mastín/fantasma élite, fragmentos de alma (pierdes 50 % de lo no gastado al morir), dos Forjas de Alma, guardado atómico, probe/autoplay y tests puros. Probe/autoplay OK en PC (60 fps; desde save limpio: 0 muertes y 2 victorias en 75 s con seed 7). Pendiente: prueba física en R36S, soak propio de 60 min, assets reales.
 - ArcherOS descartada.
 
 ## Estructura
@@ -30,7 +31,7 @@ docs/adr/                 # decisiones de arquitectura (stack nativo v1)
 docs/scorecards/          # resultados D1/F0, F1, F3 (calibración, térmica y batería)
 assets/overlays/          # DTBO verificados (panel r36s-panel4)
 templates/                # plantillas de juego: love-game (S1), godot3-game (S2), native-rust (S3)
-games/                    # juegos: castlevania-slice (vertical slice 2D acción, S1 LÖVE 11.5)
+games/                    # juegos: castlevania-slice (vertical slice 2D acción, S1 LÖVE 11.5), nueva-tarsia (MVP roguelike S1)
 scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.py, validate_templates.py
 ```
 
@@ -48,6 +49,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [Handoff roguelike de acción S1 (Dead Cells-like)](docs/guides/roguelike-s1-handoff.md): decisión, presupuesto, checklist de vertical slice y cómo continuar en una sesión nueva.
 - [Plantillas de juego](templates/README.md): S1 LÖVE, S2 Godot 3.6/FRT, S3 Rust nativo + telemetría.
 - [Vania Slice — vertical slice Castlevania-like (S1)](games/castlevania-slice/README.md): jugador (correr/saltar/latigazo), 2 salas enlazadas, enemigos, pinchos, meta, guardado, input portable, probe y 28 tests puros.
+- [Nueva Tarsia — MVP roguelike Dead Cells-like (S1)](games/nueva-tarsia/README.md): grafo de 9 nodos + 18 piezas hechas a mano, hombre lobo con garra/rodada/parry/aullido/amuleto, aldeano/mastín/fantasma, fragmentos de alma con pérdida del 50 % al morir, dos Forjas de Alma, guardado, probe/autoplay y tests puros; [`STACK.md`](games/nueva-tarsia/STACK.md).
 - [Spike web S1 con love.js 11.5](docs/guides/web-lovejs-spike.md): Vania Slice en Chrome headless a 60 fps (GLES2/WebGL1), 2 salas y meta en 10.44 s; límites y pendientes web.
 - [F1 — Probe de runtimes](docs/scorecards/f1-stack-probe.md): resultados en consola de S1/S2/S3 + datos en `docs/scorecards/f1-data/`.
 - [F3 — Calibración térmica y capacidad real de batería](docs/scorecards/f3-calibration.md): soaks de 60 min por stack, techo 82 °C, opcionales y medición de ~1.19 Ah útiles; datos en `docs/scorecards/f3-data/`.

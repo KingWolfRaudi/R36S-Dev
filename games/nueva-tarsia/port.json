@@ -1,0 +1,29 @@
+{
+  "version": 2,
+  "name": "nuevatarsia.zip",
+  "items": [
+    "Nueva Tarsia.sh",
+    "nuevatarsia"
+  ],
+  "items_opt": [],
+  "attr": {
+    "title": "Nueva Tarsia",
+    "porter": [
+      "R36S-Dev"
+    ],
+    "desc": "Roguelike de accion 2D (Dead Cells-like) para R36S, stack S1 LOVE 11.5: aldea en ruinas procedural por piezas hechas a mano, hombre lobo con garra, rodada, parry, habilidad y barrera, fragmentos de alma y dos forjas.",
+    "inst": "Listo para ejecutar.",
+    "genres": [
+      "action",
+      "roguelike"
+    ],
+    "image": null,
+    "rtr": true,
+    "exp": false,
+    "runtime": null,
+    "reqs": [],
+    "arch": [
+      "aarch64"
+    ]
+  }
+}
