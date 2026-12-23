@@ -50,8 +50,14 @@ Artefactos: `ROCKNIX-image-RK3326-20261221` (2.65 GB), `ROCKNIX-update-...`, `RO
   `projects/ROCKNIX/devices/RK3326/packages/u-boot/config/extlinux/extlinux.conf`
   (la imagen ya arrancará como R36S sin `device-switch`). Requiere rebuild + reflash para beneficio "out of box".
 
+## Validación Moonlight bajo KWin (confirmada por el usuario, 2026-12-22)
+- Tras reflashear hubo que **re-emparejar** (`moonlight pair` + `POST /api/pin`): `moonlight list`
+  devolvía `You must pair with the PC first` y ES mostraba error 255.
+- Con emparejamiento rehecho, **Desktop desde ES bajo KWin funciona completo: vídeo, audio, gamepad y salida**.
+  Backup de claves cliente en `E:\r36s\backup\moonlight-cache\`.
+
 ## Pendiente de validar en esta imagen (requiere usuario)
-- Moonlight desde ES bajo KWin (vídeo/audio/salida) con los scripts recreados.
 - Emulación PS1/PSP + PortMaster + mando físico bajo KWin/`es-run`.
 - `Fn+Start` del agente y pruebas de juego con `r36s-pad-agent` (sin cambios en binario; ya verificado en imagen anterior).
 - Repetir prueba de suspensión/sleep.
+- Push del fork (`040671d`, FDT r36s por defecto en extlinux) + rebuild para que una SD recién flasheada arranque como R36S sin `device-switch`.
