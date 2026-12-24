@@ -18,7 +18,7 @@ CONTROLES DE MANDO (Xbox / SDL GameController)
 Mover                Stick izquierdo / cruceta izquierda
 Correr               Doble toque + mantener la direccion
 Saltar / confirmar   A  (en el aire: A otra vez = doble salto en bolita)
-Garra (atacar)       X
+Garra (combo 3)      X  (izq -> der -> pesado; mantener encadena)
 Rodada / cerrar      B  (bolita que gira y se levanta)
 Parry                Y
 Aullido (distancia)  RB o R2
@@ -29,7 +29,8 @@ Atras / salir        Back / Select
 Salir directo        Guide + Start (Fn+Start en R36S)
 
 Teclado: flechas/WASD mover, Z/Espacio/C saltar (y doble salto en el aire),
-X/J/V garra, Shift izq./B/K rodada, E/L parry, U/G aullido, I/H amuleto,
+X/J/V garra (X repetida o mantenida = combo de 3 garrazos),
+Shift izq./B/K rodada, E/L parry, U/G aullido, I/H amuleto,
 Arriba/W interactuar, P/Enter pausa, Esc/Backspace atras, Ctrl+Q salir.
 Para correr: doble toque + mantener la misma direccion.
 

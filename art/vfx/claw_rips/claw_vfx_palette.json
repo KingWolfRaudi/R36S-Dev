@@ -1,0 +1,85 @@
+{
+  "name": "Counter Souls - Claw VFX",
+  "colors": [
+    {
+      "index": 0,
+      "name": "none",
+      "rgb": [
+        0,
+        0,
+        0
+      ],
+      "hex": "#000000"
+    },
+    {
+      "index": 1,
+      "name": "red_dk0",
+      "rgb": [
+        82,
+        10,
+        24
+      ],
+      "hex": "#520a18"
+    },
+    {
+      "index": 2,
+      "name": "red_dk1",
+      "rgb": [
+        146,
+        20,
+        38
+      ],
+      "hex": "#921426"
+    },
+    {
+      "index": 3,
+      "name": "red",
+      "rgb": [
+        212,
+        34,
+        50
+      ],
+      "hex": "#d42232"
+    },
+    {
+      "index": 4,
+      "name": "red_lit",
+      "rgb": [
+        248,
+        78,
+        66
+      ],
+      "hex": "#f84e42"
+    },
+    {
+      "index": 5,
+      "name": "red_hi",
+      "rgb": [
+        255,
+        140,
+        98
+      ],
+      "hex": "#ff8c62"
+    },
+    {
+      "index": 6,
+      "name": "gold",
+      "rgb": [
+        255,
+        214,
+        112
+      ],
+      "hex": "#ffd670"
+    },
+    {
+      "index": 7,
+      "name": "white",
+      "rgb": [
+        245,
+        250,
+        255
+      ],
+      "hex": "#f5faff"
+    }
+  ]
+}

@@ -9,15 +9,17 @@ Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado entero y c
 - **Mapa híbrido estilo Dead Cells**: grafo conceptual de 9 nodos + biblioteca de 18 salas hechas a mano (ASCII/tabla Lua) + ensamblador con semilla, backtracking y piezas sin repetir; enemigos, cofre, altar y antorchas colocados por reglas sobre anclas.
 - **Grafo de la run**: `Forja Inicial -> Combate A -> [Combate B -> Élite Fantasma | Combate D -> (Tesoro opcional)] -> Forja Media -> Combate C -> Salida`. La bifurcación se elige por la puerta (suelo = rama del espectro; plataforma y puerta alta = rama del tesoro).
 - **Puertas**: 2 tiles de ancho × 2 de alto (32×32 px) para que cruce el sprite del hombre lobo. Se sellan durante el combate y se abren al limpiar la sala.
-- **Hombre lobo**: caminar, **correr con doble toque + mantener la dirección** (ventana 0,28 s), salto variable, **doble salto en el aire** (reutiliza la animación de bolita), garra (cuerpo a cuerpo), **rodada en bolita que gira y se levanta** con i-frames (0,32 s), **parry** (refleja proyectiles y aturde melee), habilidad a distancia **Aullido Lejano** y barrera **Amuleto de Sal** (desbloqueables).
-- **Sprite del protagonista**: hoja propia de 39 frames (48×32 por celda, pivote en los pies en 24,32, 16 colores) con animaciones `idle`, `run`, `jump`, `attack`, `roll` (bolita girando), `getup` (desenroscarse), `parry`, `hurt`, `death`, `cast_howl`, `cast_ward`. Sustituye al placeholder geométrico.
+- **Hombre lobo**: caminar, **correr con doble toque + mantener la dirección** (ventana 0,28 s), salto variable, **doble salto en el aire** (reutiliza la animación de bolita), **combo de 3 garrazos** (izquierda ligero → derecha ligero opuesto → izquierda pesado; pulsar o mantener X, con buffer y ventana de gracia de 0,30 s), **rodada en bolita que gira y se levanta** con i-frames (0,32 s), **parry** (refleja proyectiles y aturde melee), habilidad a distancia **Aullido Lejano** y barrera **Amuleto de Sal** (desbloqueables).
+- **Combo de garrazos**: paso 1 y 2 → 0,24 s cada uno, daño ×1, alcance 28×12 px, avance 6 px. Paso 3 (pesado) → 0,46 s, daño ×2, alcance 36×16 px, avance 14 px y aturde 0,3 s; VFX grande de zarpazo. No se camina durante el ataque (solo el avance del golpe). Tras el pesado el combo vuelve al paso 1.
+- **Sprite del protagonista**: hoja propia de 48 frames (48×32 por celda, pivote en los pies en 24,32, 16 colores; 384×192) con animaciones `idle`, `run`, `jump`, `attack_left`, `attack_right`, `attack_heavy`, `roll` (bolita girando), `getup` (desenroscarse), `parry`, `hurt`, `death`, `cast_howl`, `cast_ward`. Sustituye al placeholder geométrico.
+- **VFX de zarpazos**: hoja `assets/claw_vfx.png` (324×40) con 3 animaciones: `light_up` (paso 1, variante izquierda del pack original), `light_down` (paso 2, la misma volteada en vertical) y `heavy` (paso 3, variante derecha, 3 frames: aparición, impacto, disipación).
 - **Hitbox del jugador**: 12×18 px (antes 10×14).
 - **Enemigos** (aún geométricos): aldeano poseído (melee telegrafiado), mastín corrupto (embestida) y **fantasma** (élite flotante: teletransporte, orbes espectrales reflejables, fase 2 al 50 %).
 - **Fragmentos de alma**: los sueltan los enemigos y el cofre. **Al morir se pierde el 50 % de los fragmentos del run sin gastar** (redondeo a favor del jugador); el resto pasa al banco. Al ganar pasan el 100 %. El banco no se pierde.
 - **Dos Forjas de Alma**: la **Inicial** (principio del run) vende mejoras permanentes con el banco; la **Media** (garantizada a mitad de run) vende compras temporales del run (curación, +daño, escudo). El 100 % de run acaba en la Salida (Puerta del Averno).
 - **Guardado** `clave=valor` atómico en `$XDG_DATA_HOME`: banco, niveles de mejora, desbloqueos, runs, muertes, victorias, mejor tiempo (`identity = countersouls`). Reinicio rápido por reinvocación al morir.
 - **Contrato S1**: vsync + cap explícito 60 fps, mando SDL `GameController` + teclado, Fn+Start sale, SFX sintetizados (placeholder), arte de escenario/enemigos aún geométrico.
-- Tests puros: `tests/run.lua` (Lua 5.1+/5.4, sin LÖVE), 4735 comprobaciones.
+- Tests puros: `tests/run.lua` (Lua 5.1+/5.4, sin LÖVE), 4778 comprobaciones.
 
 ## Ejecutable Windows (para probar)
 
@@ -47,7 +49,7 @@ Resumen; tabla completa, diagrama y notas de detección del mando en [`CONTROLES
 | Mover | Stick izq. / cruceta | Flechas / WASD |
 | Correr | Doble toque + mantener dirección | Igual |
 | Saltar / confirmar | A (en el aire: doble salto en bolita) | Z / Espacio / C (segundo toque en el aire) |
-| Garra | X | X / J / V |
+| Garra (combo 3: izq → der → pesado) | X (pulsar o mantener para encadenar) | X / J / V |
 | Rodada (bolita) / cerrar | B | Shift izq. / B / K |
 | Parry | Y | E / L |
 | Aullido (distancia) | RB / R2 | U / G |
@@ -66,7 +68,8 @@ port.json / Counter Souls.sh    empaquetado PortMaster (runtime compartido love_
 countersouls/gamedata/
   conf.lua                      identidad countersouls, 640x480, vsync, sin physics/video
   main.lua                      estados, jugador, combate, forjas, HUD, probe/autoplay, dibujo
-  assets/werewolf.png           hoja de sprites del hombre lobo (384x160, 8x5 celdas de 48x32)
+  assets/werewolf.png           hoja de sprites del hombre lobo (384x192, 8x6 celdas de 48x32)
+  assets/claw_vfx.png           VFX de zarpazos (324x40: light_up, light_down, heavy)
   src/graph.lua                 grafo conceptual del bioma Nueva Tarsia (puro)
   src/pieces.lua                biblioteca de 18 salas hechas a mano (puro)
   src/assembler.lua             ensamblado con semilla + backtracking (puro)
@@ -77,7 +80,9 @@ countersouls/gamedata/
   src/enemies.lua               specs + IA de aldeano, mastin y fantasma (puro)
   src/sprint.lua                carrera por doble pulsacion + mantener (puro)
   src/jump.lua                  salto y doble salto (puro)
+  src/combo.lua                 combo de 3 garrazos: pasos, buffer, gracia (puro)
   src/werewolf_frames.lua       metadatos de animaciones (generado; indices 1-based)
+  src/claw_vfx_frames.lua       metadatos del VFX de zarpazos (generado)
   src/physics.lua               AABB sobre tiles, one-way (puro)
   src/util.lua, src/scale.lua   utilidades y escalado entero (puro)
   src/input.lua                 acciones logicas teclado + GameController SDL
@@ -93,9 +98,9 @@ art/concept/werewolf_concept.jpg   concept original del protagonista
 art/ui/controls_xbox.png           diagrama de mapeo de mando (generado por tools/art/controls_diagram.py)
 tools/build_windows.py             empaqueta dist/ (exe fusionado + DLL + docs + zip)
 games/counter-souls/LEEME.txt      readme corto que acompana al ejecutable Windows
-art/werewolf/werewolf.aseprite     proyecto LibreSprite/Aseprite (33 frames; abrir en LibreSprite)
-art/werewolf/werewolf_sheet.png    hoja final 384x160 (fuente de assets/werewolf.png)
-art/werewolf/werewolf_frames.gif   GIF 1x transparente de los 34 frames (import/export)
+art/werewolf/werewolf.aseprite     proyecto LibreSprite/Aseprite (abrir en LibreSprite)
+art/werewolf/werewolf_sheet.png    hoja final 384x192 (fuente de assets/werewolf.png)
+art/werewolf/werewolf_frames.gif   GIF 1x transparente de los 48 frames (import/export)
 art/werewolf/preview_sheet.png     hoja de contacto 6x con todas las animaciones
 art/werewolf/preview_<anim>.gif    previews 6x por animacion
 art/werewolf/werewolf.gpl          paleta maestra de 16 colores (GIMP/LibreSprite)
@@ -104,13 +109,16 @@ art/werewolf/frames/               frames individuales 48x32 PNG
 tools/art/clean_concept.py         limpia fondo de tablero y linea de suelo del concept
 tools/art/werewolf_base.py         reduce a pixel-art, paleta maestra y frame base 48x32
 tools/art/build_werewolf.py        genera frames, hoja, metadatos Lua, GIFs y previews
+art/vfx/claw_rips/raw/             originales del pack de zarpazos (jpg, eps, zip; ignorado por git)
+art/vfx/claw_rips/claw_vfx.png     hoja VFX 324x40 + previews (light_up/light_down/heavy)
+tools/art/build_claw_vfx.py        extrae, limpia y pixel-art del pack -> assets/claw_vfx.png
 ```
 
 ## Arte: hombre lobo
 
 - **Origen**: concept `art/concept/werewolf_concept.jpg` (1024×1024, fondo de cuadros incrustado). `clean_concept.py` elimina fondo, huecos interiores y línea de suelo; `werewolf_base.py` reduce a pixel-art, aplica la paleta maestra de 16 colores y lo espeja para mirar a la derecha.
 - **Paleta** (16): contorno casi negro, 5 azules de pelaje, hielo, blanco, 5 rojos de melena/garra, ojo y sombra.
-- **Formato**: hoja 8 columnas × 5 filas de celdas 48×32 (384×160), pivote de dibujo en pies `(24, 32)`, frames indexados 1..39.
+- **Formato**: hoja 8 columnas × 6 filas de celdas 48×32 (384×192), pivote de dibujo en pies `(24, 32)`, frames indexados 1..48.
 - **Animaciones**:
 
 | Tag | Frames | FPS | Bucle |
@@ -118,7 +126,9 @@ tools/art/build_werewolf.py        genera frames, hoja, metadatos Lua, GIFs y pr
 | `idle` | 4 | 4 | sí |
 | `run` | 6 | 12 (18 al correr) | sí |
 | `jump` | 2 | 8 | no (subida/caída por `vy`) |
-| `attack` | 4 | 20 | no (sincronizado con `ATTACK_TIME` 0,16 s) |
+| `attack_left` | 4 | 16 | no (combo paso 1: mano izquierda) |
+| `attack_right` | 4 | 16 | no (combo paso 2: mano derecha) |
+| `attack_heavy` | 5 | 12 | no (combo paso 3: pesado mano izquierda) |
 | `roll` | 6 | 24 | sí (rodada en suelo y bolita del doble salto) |
 | `getup` | 3 | 24 | no (desenroscarse tras la rodada) |
 | `parry` | 2 | 14 | no |
@@ -133,11 +143,12 @@ tools/art/build_werewolf.py        genera frames, hoja, metadatos Lua, GIFs y pr
 python tools/art/clean_concept.py
 python tools/art/werewolf_base.py
 python tools/art/build_werewolf.py
+python tools/art/build_claw_vfx.py
 # proyecto de edicion en LibreSprite (CLI batch):
 D:\tools\LibreSprite\libresprite.exe -b art\werewolf\werewolf_frames.gif --save-as art\werewolf\werewolf.aseprite
 ```
 
-`build_werewolf.py` escribe directamente `assets/werewolf.png` y `src/werewolf_frames.lua` en el juego. Para retoques manuales: abrir `art/werewolf/werewolf.aseprite` o la hoja en LibreSprite/Aseprite (paleta `werewolf.gpl`), exportar y actualizar la hoja + metadatos (o volver a ejecutar el script si el cambio es en el generador).
+`build_werewolf.py` escribe `assets/werewolf.png` y `src/werewolf_frames.lua`; `build_claw_vfx.py` lee los originales de `art/vfx/claw_rips/raw/` y escribe `assets/claw_vfx.png` + `src/claw_vfx_frames.lua` (más previews). Los frames del cuerpo no llevan los arcos: el zarpazo lo dibuja el VFX encima. Para retoques manuales: abrir `art/werewolf/werewolf.aseprite` o la hoja en LibreSprite/Aseprite (paleta `werewolf.gpl`), exportar y actualizar la hoja + metadatos (o volver a ejecutar el script si el cambio es en el generador).
 
 ## Probar en PC
 
@@ -171,14 +182,14 @@ El probe escribe `probe.txt` y `probe.png` en el directorio de guardado (`%APPDA
 
 - 60 fps con vsync y cap explícito; techo térmico **SoC ≤82 °C en soak de 60 min** en descarga.
 - CPU ≤0.4–0.5 núcleos, RSS ≤200 MB, arranque ≤5 s, VRAM ≤64 MB.
-- Presupuesto interno: ≤150 entidades activas y ≤300 partículas/proyectiles. En el slice: ≤3 enemigos + 1 fantasma por sala, ≤64 chispas, ≤60 recogibles, ≤~20 proyectiles, 1 textura de sprites de 384×160 → muy por debajo.
+- Presupuesto interno: ≤150 entidades activas y ≤300 partículas/proyectiles. En el slice: ≤3 enemigos + 1 fantasma por sala, ≤64 chispas, ≤60 recogibles, ≤~20 proyectiles, 2 hojas pequeñas (sprites 384×192 + VFX 324×40) → muy por debajo.
 - Sin postproceso/MSAA; transparencias limitadas a HUD, luces de antorcha/portal y chispas.
 
 ## Validación
 
-- **PC (LÖVE 11.5 Windows, `lovec.exe`, 2026-12-24, con sprite del hombre lobo, puertas de 2 tiles, sprint, rodada en bolita y doble salto)**: probe/autoplay 55 s desde save limpio (`--seed 7`): 59 fps, 0 muertes, 2 victorias, mejor tiempo 24.37 s, `probe.txt`/`probe.png` OK. QA con teclado simulado: doble toque + mantener corre a ~134 px/s, la rodada muestra la bolita y se levanta, y el doble salto muestra la bolita en el aire y recupera el salto al aterrizar. Detalle en [`STACK.md`](STACK.md).
+- **PC (LÖVE 11.5 Windows, `lovec.exe`, 2026-12-24, con sprite del hombre lobo, puertas de 2 tiles, sprint, rodada en bolita, doble salto y combo de 3 garrazos con VFX)**: probe/autoplay 55 s desde save limpio (`--seed 7`): 59 fps, 0 muertes, 1 victoria y segunda run en curso, mejor tiempo 27.63 s, `probe.txt`/`probe.png` OK. QA con teclado simulado: doble toque + mantener corre a ~134 px/s; la rodada muestra la bolita y se levanta; el doble salto muestra la bolita en el aire; y manteniendo X se ve el combo completo (ligero ascendente, ligero descendente y pesado grande). Detalle en [`STACK.md`](STACK.md).
 - **R36S**: pendiente de copiar el puerto y probar runtime `love_11.5`, mando, fps, guardado y soak propio de 60 min con cargador desconectado (confirmación previa del usuario).
-- **Tests puros**: 4735 comprobaciones en verde (piezas con puertas de 2 tiles, grafo, 200 semillas de ensamblado, población, economía, pérdida 50 %, save, IA de enemigos, física, sprint, doble salto y metadatos de la hoja de sprites).
+- **Tests puros**: 4778 comprobaciones en verde (piezas con puertas de 2 tiles, grafo, 200 semillas de ensamblado, población, economía, pérdida 50 %, save, IA de enemigos, física, sprint, doble salto, combo de 3 garrazos y metadatos de las hojas de sprites y VFX).
 
 ## Próximos pasos
 

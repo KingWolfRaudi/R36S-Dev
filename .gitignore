@@ -12,3 +12,5 @@ templates/love-game/r36slovetemplate/conf/
 games/*/vaniaslice/conf/
 # Distribucion Windows generada por tools/build_windows.py
 dist/
+# Fuentes pesadas de VFX (mantener local; solo se versiona el arte derivado)
+art/vfx/**/raw/

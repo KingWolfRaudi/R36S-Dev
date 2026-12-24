@@ -130,8 +130,9 @@ text(42, 596, "Guide + Start (Fn+Start en R36S): salir", 15, (224, 218, 240))
 # Etiquetas derecha
 text(882, 208, "Y", 24, (236, 196, 54), True, "mm")
 text(900, 208, "Parry", 18, (240, 234, 250), True)
-text(840, 250, "X", 24, (96, 156, 244), True, "mm")
-text(856, 250, "Garra", 18, (240, 234, 250), True)
+text(852, 250, "X", 24, (96, 156, 244), True, "mm")
+text(868, 242, "Combo 3 garrazos", 16, (240, 234, 250), True)
+text(868, 262, "izq -> der -> pesado", 12, (170, 190, 230))
 text(968, 250, "B", 24, (240, 100, 100), True, "mm")
 text(982, 250, "Rodada", 18, (240, 234, 250), True)
 line(738, 250, 820, 250)
@@ -146,7 +147,7 @@ text(966, 168, "(distancia)", 15, (214, 208, 235))
 
 # Pie: teclado y menús
 rr(42, 628, W - 42, 676, 12, fill=(26, 24, 46), outline=(64, 58, 94), width=1.5)
-text(W / 2, 646, "Forja: arriba/abajo elige · A compra · B cierra     |     Teclado: WASD/flechas mover · Z saltar · X garra · Shift rodada · E parry · U aullido · I amuleto · P pausa · Esc atrás",
+text(W / 2, 646, "Forja: arriba/abajo elige · A compra · B cierra     |     Teclado: WASD/flechas mover · Z saltar · X combo 3 garrazos · Shift rodada · E parry · U aullido · I amuleto · P pausa · Esc atrás",
      13, (200, 194, 225), False, "mm")
 
 out = img.resize((W, H), Image.LANCZOS)

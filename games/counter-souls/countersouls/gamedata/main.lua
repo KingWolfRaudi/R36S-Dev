@@ -16,6 +16,8 @@ local Economy = require("src.economy")
 local Run = require("src.run")
 local Enemies = require("src.enemies")
 local WerewolfFrames = require("src.werewolf_frames")
+local ClawVFX = require("src.claw_vfx_frames")
+local Combo = require("src.combo")
 local Sprint = require("src.sprint")
 local Jump = require("src.jump")
 
@@ -29,9 +31,6 @@ local SPRINT_SPEED = 135
 local SPRINT_WINDOW = 0.28
 local JUMP_V = -250
 local PLAYER_W, PLAYER_H = 12, 18
-local ATTACK_TIME = 0.16
-local ATTACK_CD = 0.32
-local ATTACK_W = 26
 local HURT_ANIM_TIME = 0.20
 local DASH_TIME = 0.32
 local DASH_ROLL_TIME = 0.24
@@ -50,7 +49,6 @@ local INVULN_TIME = 1.0
 local TUNE = {
   WALK_SPEED = WALK_SPEED, SPRINT_SPEED = SPRINT_SPEED,
   JUMP_V = JUMP_V,
-  ATTACK_TIME = ATTACK_TIME, ATTACK_CD = ATTACK_CD,
   DASH_TIME = DASH_TIME, DASH_CD = DASH_CD, DASH_SPEED = DASH_SPEED,
   AIR_ROLL_TIME = AIR_ROLL_TIME,
   PARRY_TIME = PARRY_TIME, PARRY_CD = PARRY_CD,
@@ -72,6 +70,7 @@ local SPARK_COLORS = {
 -- ===== Estado global =====
 local canvas, hud_font, title_font
 local werewolf = nil
+local claw_vfx = nil
 local input, audio = { play = function() end, stop_all = function() end }, nil
 local saved, profile, stats
 local counters = { runs = 0, muertes = 0, victorias = 0, best_time = nil }
@@ -91,6 +90,7 @@ local seed_base = nil
 local run_index = 0
 local bot = { jump_timer = 0, stuck_t = 0, last_x = 0, forge_done = {} }
 local sprint = Sprint.new(SPRINT_WINDOW)
+local combo = Combo.new()
 local manual_prev_move = 0
 local frame_started_at = 0
 local intent = { move = 0, run = false, jump = false, attack = false, dash = false, parry = false, ability = false, ward = false, interact = false }
@@ -273,7 +273,8 @@ local function enter_node(id, entry)
   end
   player.vx, player.vy = 0, 0
   player.on_ground = false
-  player.attack_timer, player.dash_timer, player.parry_timer = 0, 0, 0
+  player.dash_timer, player.parry_timer = 0, 0
+  combo:reset()
   player.invuln = math.max(player.invuln or 0, 0.6)
   player.knock = 0
   player.running = false
@@ -370,7 +371,7 @@ local function new_player()
     hp = stats.max_hp, max_hp = stats.max_hp, base_dmg = stats.dmg,
     invuln = 0.8, knock = 0, hurt_anim = 0,
     running = false, jumps_used = 0, air_roll_timer = 0,
-    attack_timer = 0, attack_cd = 0, attack_id = 0,
+    attack_id = 0,
     dash_timer = 0, dash_cd = 0, dash_dir = 1,
     parry_timer = 0, parry_cd = 0, parry_flash = 0,
     ability_cd = 0, ward_cd = 0, ward_timer = 0, shield_charges = 0,
@@ -400,6 +401,7 @@ local function new_run()
   player = new_player()
   bot.jump_timer, bot.stuck_t, bot.last_x, bot.forge_done = 0, 0, 0, {}
   sprint:reset()
+  combo:reset()
   manual_prev_move = 0
   counters.runs = counters.runs + 1
   last_death, last_victory = nil, nil
@@ -465,7 +467,7 @@ local function hurt_player(dmg, from_x)
   if from_x == nil then dir = -p.facing end
   p.vx = dir * 135
   p.knock = 0.18
-  p.attack_timer = 0
+  combo:reset()
   p.dash_timer = 0
   if p.hp > 0 then
     p.vy = -150
@@ -504,17 +506,23 @@ end
 
 local function apply_attack_hits()
   local p = player
-  if p.attack_timer <= 0 then return end
-  local wx = (p.facing > 0) and (p.x + p.w - 2) or (p.x - ATTACK_W + 2)
-  local wy = p.y + 4
-  local dmg = player_damage()
+  local s = combo:current()
+  if not s or not combo:is_active() then return end
+  local wx = (p.facing > 0) and (p.x + p.w - 2) or (p.x - s.reach + 2)
+  local wy = p.y + s.y_offset
+  local dmg = player_damage() * s.damage_mult
+  local heavy = s.stagger > 0
   for i = #enemies, 1, -1 do
     local e = enemies[i]
     if e.last_hit_id ~= p.attack_id
-      and Physics.overlaps(wx, wy, ATTACK_W, 12, e.x, e.y, e.w, e.h) then
+      and Physics.overlaps(wx, wy, s.reach, s.height, e.x, e.y, e.w, e.h) then
       e.last_hit_id = p.attack_id
       local dead = Enemies.damage(e, dmg, p.x + p.w / 2)
-      add_sparks(e.x + e.w / 2, e.y + e.h / 2, 4, "white", 80)
+      if not dead and heavy then
+        Enemies.stagger(e, s.stagger)
+      end
+      add_sparks(e.x + e.w / 2, e.y + e.h / 2,
+        heavy and 8 or 4, heavy and "gold" or "white", heavy and 105 or 80)
       if dead then
         kill_enemy(i)
       else
@@ -761,8 +769,6 @@ local function update_play(dt)
   p.invuln = math.max(0, p.invuln - dt)
   p.hurt_anim = math.max(0, p.hurt_anim - dt)
   p.knock = math.max(0, p.knock - dt)
-  p.attack_timer = math.max(0, p.attack_timer - dt)
-  p.attack_cd = math.max(0, p.attack_cd - dt)
   p.dash_timer = math.max(0, p.dash_timer - dt)
   p.dash_cd = math.max(0, p.dash_cd - dt)
   p.parry_timer = math.max(0, p.parry_timer - dt)
@@ -780,6 +786,7 @@ local function update_play(dt)
     p.dash_timer = TUNE.DASH_TIME
     p.dash_cd = TUNE.DASH_CD
     p.facing = p.dash_dir
+    combo:reset()
     audio:play("dash")
   end
   if intent.parry and p.parry_cd <= 0 then
@@ -802,16 +809,32 @@ local function update_play(dt)
     audio:play("open")
   end
 
+  -- Combo de garrazos (izquierda -> derecha -> pesado). Mantener X encadena.
+  local started_step = combo:update(dt, intent.attack and p.dash_timer <= 0)
+  if started_step then
+    p.attack_id = p.attack_id + 1
+    audio:play(started_step == 3 and "slash_heavy" or "slash")
+  end
+
   -- Movimiento horizontal / salto / doble salto
   if p.on_ground then
     Jump.reset_on_ground(p)
     p.air_roll_timer = 0
   end
-  local sprinting = (intent.run and intent.move ~= 0 and p.dash_timer <= 0 and p.knock <= 0) or false
+  local cstep = combo:current()
+  local attacking = cstep ~= nil
+  local sprinting = (intent.run and intent.move ~= 0 and p.dash_timer <= 0 and p.knock <= 0 and not attacking) or false
   p.running = sprinting
   if p.knock <= 0 then
     if p.dash_timer > 0 then
       p.vx = p.dash_dir * TUNE.DASH_SPEED
+    elseif attacking then
+      -- durante el garrazo no se camina: solo el avance del golpe en su ventana activa
+      if combo:is_active() then
+        p.vx = p.facing * (cstep.lunge / cstep.active)
+      else
+        p.vx = 0
+      end
     else
       p.vx = intent.move * (sprinting and TUNE.SPRINT_SPEED or TUNE.WALK_SPEED)
       if intent.move ~= 0 then p.facing = intent.move end
@@ -834,12 +857,6 @@ local function update_play(dt)
   end
   if p.vy < -120 and not autoplay and not input:down("jump") then
     p.vy = -120 -- salto variable
-  end
-  if intent.attack and p.attack_cd <= 0 and p.dash_timer <= 0 then
-    p.attack_timer = TUNE.ATTACK_TIME
-    p.attack_cd = TUNE.ATTACK_CD
-    p.attack_id = p.attack_id + 1
-    audio:play("slash")
   end
 
   p.vy = math.min(TUNE.MAX_FALL, p.vy + TUNE.GRAVITY * dt)
@@ -1060,6 +1077,18 @@ function love.load(args)
       WerewolfFrames.cell_w, WerewolfFrames.cell_h, wimg:getDimensions())
   end
   werewolf = { image = wimg, quads = wquads }
+
+  -- Hoja de VFX de zarpazos (assets/claw_vfx.png + rects generados)
+  local cimg = love.graphics.newImage(ClawVFX.image)
+  cimg:setFilter("nearest", "nearest")
+  local cquads = {}
+  for aname, def in pairs(ClawVFX.animations) do
+    cquads[aname] = {}
+    for i, fr in ipairs(def.frames) do
+      cquads[aname][i] = love.graphics.newQuad(fr[1], fr[2], fr[3], fr[4], cimg:getDimensions())
+    end
+  end
+  claw_vfx = { image = cimg, quads = cquads }
 
   local args_list = args or {}
   probe.enabled = false
@@ -1530,8 +1559,11 @@ local function werewolf_pick_anim()
     local gp = clamp((since - DASH_ROLL_TIME) / GETUP_TIME, 0, 0.999)
     return "getup", frame_from(gp, #a.getup.frames)
   end
-  if p.attack_timer > 0 then
-    return "attack", frame_from(1 - p.attack_timer / ATTACK_TIME, #a.attack.frames)
+  local cstep = combo:current()
+  if cstep then
+    local n = #a[cstep.anim].frames
+    local prog = math.min(0.999, combo.elapsed / cstep.duration)
+    return cstep.anim, frame_from(prog, n)
   end
   if p.hurt_anim > 0 then
     return "hurt", frame_from(1 - p.hurt_anim / HURT_ANIM_TIME, #a.hurt.frames)
@@ -1588,6 +1620,39 @@ local function draw_player()
       p.x + p.w / 2, p.y + p.h, 0, p.facing, 1,
       WerewolfFrames.origin_x, WerewolfFrames.origin_y)
     love.graphics.setColor(1, 1, 1, 1)
+  end
+
+  -- VFX de zarpazo (claw_vfx.png): ligero en pasos 1-2, pesado en el paso 3
+  if claw_vfx then
+    local s = combo:current()
+    if s then
+      local t = combo.elapsed
+      local vname, vfi = nil, nil
+      if s.id == "heavy" then
+        if t >= s.windup and t < s.windup + s.active * 0.5 then
+          vname, vfi = "heavy", 1
+        elseif t >= s.windup + s.active * 0.5 and t < s.windup + s.active then
+          vname, vfi = "heavy", 2
+        elseif t >= s.windup + s.active and t < s.windup + s.active + 0.08 then
+          vname, vfi = "heavy", 3
+        end
+      else
+        if t >= s.windup and t < s.windup + s.active then
+          vname, vfi = s.vfx, 1
+        elseif t >= s.windup + s.active and t < s.windup + s.active + 0.04 then
+          vname, vfi = s.vfx, 2
+        end
+      end
+      if vname then
+        local def = ClawVFX.animations[vname]
+        local f = def.frames[vfi]
+        local quad = claw_vfx.quads[vname][vfi]
+        local cx = p.x + p.w / 2 + p.facing * def.offset_x
+        local cy = p.y + p.h / 2 + def.offset_y
+        love.graphics.setColor(1, 1, 1, 1)
+        love.graphics.draw(claw_vfx.image, quad, cx, cy, 0, p.facing, 1, f[3] / 2, f[4] / 2)
+      end
+    end
   end
 
   -- Parry activo (aro cian; el sprite ya muestra las garras alzadas)
@@ -1677,7 +1742,7 @@ local function draw_hud()
   -- Ayuda inicial en la primera run
   if show_hints then
     love.graphics.setColor(0.82, 0.8, 0.9, 0.85)
-    love.graphics.printf("A saltar  X garra  B rodada  Y parry", 0, 218, BASE_W, "center")
+    love.graphics.printf("A saltar  X combo  B rodada  Y parry", 0, 218, BASE_W, "center")
     love.graphics.printf("RB aullido  LB amuleto  Arriba forja", 0, 228, BASE_W, "center")
   end
 end

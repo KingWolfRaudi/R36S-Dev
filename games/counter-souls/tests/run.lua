@@ -591,15 +591,134 @@ local pj3 = { vy = 100, jumps_used = 0 }
 pj3.jumps_used = 1
 check(Jump.try(pj3, false, -250) == "double", "salto: doble salto con jumps_used=1")
 
+-- ===== Combo de 3 garrazos =====
+local Combo = require("src.combo")
+check(#Combo.STEPS == 3, "combo: 3 pasos")
+check(Combo.STEPS[1].id == "left" and Combo.STEPS[2].id == "right" and Combo.STEPS[3].id == "heavy", "combo: orden izq/der/pesado")
+check(Combo.STEPS[1].damage_mult == 1 and Combo.STEPS[2].damage_mult == 1 and Combo.STEPS[3].damage_mult == 2, "combo: dano 1/1/2")
+check(approx(Combo.STEPS[1].duration, 0.24) and approx(Combo.STEPS[2].duration, 0.24) and approx(Combo.STEPS[3].duration, 0.46), "combo: duraciones 0.24/0.24/0.46")
+check(Combo.STEPS[3].reach > Combo.STEPS[1].reach and Combo.STEPS[3].lunge > Combo.STEPS[1].lunge, "combo: pesado con mas alcance y avance")
+check(Combo.STEPS[3].stagger > 0 and Combo.STEPS[1].stagger == 0, "combo: pesado aturde")
+check(Combo.STEPS[1].vfx == "light_up" and Combo.STEPS[2].vfx == "light_down" and Combo.STEPS[3].vfx == "heavy", "combo: vfx por paso")
+
+local cdt = 1 / 60
+-- Toque unico: paso 1, termina, entra en gracia y el siguiente toque enlaza al 2
+local cb = Combo.new()
+check(cb:update(cdt, true) == 1 and cb.step == 1, "combo: primer toque arranca paso 1")
+local started_steps = {}
+for i = 1, 16 do
+  local s = cb:update(cdt, false)
+  if s then started_steps[#started_steps + 1] = s end
+end
+check(cb.step == 0 and cb.grace > 0 and cb.next_step == 2, "combo: toque unico termina y abre gracia hacia paso 2")
+check(#started_steps == 0, "combo: sin mantener no encadena solo")
+check(cb:update(cdt, true) == 2 and cb.step == 2, "combo: toque dentro de gracia enlaza paso 2")
+-- Dejar expirar la gracia tras un ligero: vuelve al paso 1
+cb:reset()
+cb:update(cdt, true)
+for i = 1, 16 do cb:update(cdt, false) end
+check(cb.grace > 0, "combo: gracia abierta tras ligero")
+for i = 1, 24 do cb:update(cdt, false) end
+check(cb.grace == 0 and cb.next_step == 0, "combo: gracia expira")
+check(cb:update(cdt, true) == 1, "combo: tras expirar vuelve al paso 1")
+
+-- Mantener X: encadena 1 -> 2 -> 3 -> 1 automaticamente
+local ch = Combo.new()
+local seq = {}
+local log = {}
+for i = 1, 130 do
+  local s = ch:update(cdt, true)
+  if s then log[#log + 1] = { frame = i, step = s } end
+end
+check(#log >= 4, "combo: mantener encadena varios pasos (" .. #log .. ")")
+check(log[1].step == 1 and log[1].frame == 1, "combo: mantener arranca en paso 1 frame 1")
+check(log[2].step == 2, "combo: mantener sigue con paso 2")
+check(log[3].step == 3, "combo: mantener sigue con paso 3")
+check(log[4].step == 1, "combo: tras pesado reinicia a paso 1")
+check(log[2].frame - log[1].frame == 14 or log[2].frame - log[1].frame == 15, "combo: paso 1 dura ~0.24s (" .. (log[2].frame - log[1].frame) .. " frames)")
+check(log[3].frame - log[2].frame == 14 or log[3].frame - log[2].frame == 15, "combo: paso 2 dura ~0.24s")
+check(log[4].frame - log[3].frame == 27 or log[4].frame - log[3].frame == 28, "combo: pesado dura ~0.46s (" .. (log[4].frame - log[3].frame) .. " frames)")
+
+-- Pulsar durante un ataque queda en buffer y enlaza al terminar
+local cbuf = Combo.new()
+cbuf:update(cdt, true)
+for i = 1, 5 do cbuf:update(cdt, false) end
+check(cbuf.buffered == false, "combo: sin pulsar no hay buffer")
+cbuf:update(cdt, true)
+check(cbuf.buffered == true, "combo: pulsar durante ataque llena buffer")
+local buf_step = nil
+for i = 1, 20 do
+  local s = cbuf:update(cdt, false)
+  if s then buf_step = s break end
+end
+check(buf_step == 2 and cbuf.step == 2, "combo: buffer enlaza al paso 2 al terminar")
+
+-- Ventana activa del paso 1: 0.05..0.13
+local ca = Combo.new()
+ca:update(0.001, true)
+local act_ok = true
+for i = 1, 20 do
+  ca:update(cdt, false)
+  if ca.elapsed >= 0.05 and ca.elapsed < 0.13 then
+    if not ca:is_active() then act_ok = false end
+  else
+    if ca:is_active() then act_ok = false end
+  end
+end
+check(act_ok, "combo: ventana activa coherente")
+
+-- Pesado sin buffer: no deja gracia; el siguiente toque empieza en 1
+local cheavy = Combo.new()
+cheavy:update(cdt, true)
+for i = 1, 13 do cheavy:update(cdt, false) end
+cheavy:update(cdt, true) -- buffer durante el paso 1
+for i = 1, 12 do cheavy:update(cdt, false) end
+-- ya deberia estar en paso 2; forzar paso 3 con dos toques en gracia seria largo:
+cheavy:start(3)
+for i = 1, 30 do cheavy:update(cdt, false) end
+check(cheavy.step == 0 and cheavy.grace == 0, "combo: pesado sin buffer no deja gracia")
+check(cheavy:update(cdt, true) == 1, "combo: tras pesado el toque reinicia en paso 1")
+
+-- cancel/reset
+local cc = Combo.new()
+cc:update(cdt, true)
+for i = 1, 5 do cc:update(cdt, false) end
+cc:cancel()
+check(cc.step == 0 and cc.grace == 0 and cc.buffered == false, "combo: cancel limpia estado")
+
+-- ===== Hoja de VFX de zarpazos =====
+local CV = require("src.claw_vfx_frames")
+check(CV.image == "assets/claw_vfx.png", "claw vfx: imagen en assets")
+local cv_ok = true
+local cv_rects = {}
+for _, name in ipairs({ "light_up", "light_down", "heavy" }) do
+  local a = CV.animations[name]
+  if not a or type(a.offset_x) ~= "number" or type(a.offset_y) ~= "number" then cv_ok = false end
+  if a then
+    for _, fr in ipairs(a.frames) do
+      if fr[1] < 0 or fr[2] < 0 or fr[3] <= 0 or fr[4] <= 0
+        or fr[1] + fr[3] > CV.sheet_w or fr[2] + fr[4] > CV.sheet_h then cv_ok = false end
+      local key = table.concat(fr, ",")
+      if cv_rects[key] then cv_ok = false end
+      cv_rects[key] = true
+    end
+  end
+end
+check(cv_ok, "claw vfx: animaciones, offsets y rects dentro de la hoja")
+check(#CV.animations.light_up.frames == 2 and #CV.animations.light_down.frames == 2, "claw vfx: ligeros con 2 frames")
+check(#CV.animations.heavy.frames == 3, "claw vfx: pesado con 3 frames")
+check(CV.animations.light_up.frames[1][3] < CV.animations.heavy.frames[1][3], "claw vfx: pesado mas grande que ligero")
+check(CV.sheet_w == 324 and CV.sheet_h == 40, "claw vfx: hoja 324x40")
+
 -- ===== Hoja de sprites del hombre lobo =====
 local WF = require("src.werewolf_frames")
 check(WF.image == "assets/werewolf.png", "werewolf: imagen en assets")
 check(WF.cell_w == 48 and WF.cell_h == 32, "werewolf: celda 48x32")
 check(WF.origin_x == 24 and WF.origin_y == 32, "werewolf: pivote pies (24,32)")
-check(WF.cols * WF.rows >= 39, "werewolf: hoja con sitio para 39 frames")
+check(WF.cols * WF.rows >= 48, "werewolf: hoja con sitio para 48 frames")
 local expected_frames = {
-  idle = 4, run = 6, jump = 2, attack = 4, roll = 6, getup = 3, parry = 2,
-  hurt = 2, death = 5, cast_howl = 3, cast_ward = 2,
+  idle = 4, run = 6, jump = 2, attack_left = 4, attack_right = 4, attack_heavy = 5,
+  roll = 6, getup = 3, parry = 2, hurt = 2, death = 5, cast_howl = 3, cast_ward = 2,
 }
 local seen_frames, total_frames = {}, 0
 local wf_ok = true
@@ -619,11 +738,11 @@ for name, count in pairs(expected_frames) do
 end
 check(wf_ok, "werewolf: animaciones requeridas presentes")
 for fi in pairs(seen_frames) do total_frames = total_frames + 1 end
-check(total_frames == 39, "werewolf: 39 frames unicos en la hoja (" .. total_frames .. ")")
+check(total_frames == 48, "werewolf: 48 frames unicos en la hoja (" .. total_frames .. ")")
 for _, name in ipairs({ "idle", "run", "roll" }) do
   check(WF.animations[name].loop == true, "werewolf: " .. name .. " en bucle")
 end
-for _, name in ipairs({ "getup", "attack", "parry", "hurt", "death", "cast_howl", "cast_ward" }) do
+for _, name in ipairs({ "getup", "attack_left", "attack_right", "attack_heavy", "parry", "hurt", "death", "cast_howl", "cast_ward" }) do
   check(WF.animations[name].loop == false, "werewolf: " .. name .. " no en bucle")
 end
 

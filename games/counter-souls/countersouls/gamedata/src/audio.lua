@@ -52,6 +52,12 @@ function Audio.new()
     return saw((850 - 600 * p) * t) * 0.42 * env(p, 0.02, 0.7)
   end), 0.36)
 
+  add("slash_heavy", make_sound(0.22, function(t, p)
+    local freq = 240 - 150 * p
+    local body = saw(freq * t) * 0.45 + square(freq * 0.5 * t) * 0.2
+    return body * env(p, 0.03, 0.55)
+  end), 0.44)
+
   add("howl", make_sound(0.28, function(t, p)
     local freq = 190 + 170 * math.sin(p * 3.1415)
     return saw(freq * t) * 0.34 * env(p, 0.05, 0.5)

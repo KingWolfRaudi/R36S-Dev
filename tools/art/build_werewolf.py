@@ -96,6 +96,18 @@ def move_arm(frame, dx, dy, x0=32, x1=41, y0=16, y1=25):
     blit_nonzero(frame, block, x0, y0, dx, dy)
 
 
+def move_left_arm(frame, dx, dy, x0=14, x1=19, y0=12, y1=22):
+    """Mueve el bloque del brazo izquierdo (zona izquierda del torso, cols 14-18)."""
+    block = frame[y0:y1, x0:x1].copy()
+    frame[y0:y1, x0:x1] = 0
+    blit_nonzero(frame, block, x0, y0, dx, dy)
+
+
+def glow(frame, pts, base_idx=IDX_RED_LIT, hot_idx=IDX_RED_HI):
+    for k, (x, y) in enumerate(pts):
+        set_px(frame, x, y, hot_idx if k % 2 == 0 else base_idx)
+
+
 def draw_slash(frame, x0, y0, x1, y1, core_idx, edge_idx, core_from=0.25, core_to=0.78):
     """Trazo de garra diagonal: nucleo claro y borde rojo."""
     steps = max(abs(x1 - x0), abs(y1 - y0)) * 2
@@ -230,30 +242,48 @@ def build_animations():
     jump_fall = compose(base, upper=(0, 0), legL=(-2, 0), legR=(2, 0))
     anims["jump"] = {"fps": 8, "loop": False, "frames": [jump_up, jump_fall]}
 
-    # --- attack (4): preparacion, zarpazo con tres marcas, seguimiento, recuperacion ---
-    atk0 = compose(base, upper=(-2, 0))
-    move_arm(atk0, -2, 0)
-    for (x, y) in [(34, 18), (35, 18), (34, 20), (35, 20), (36, 19)]:
-        set_px(atk0, x, y, IDX_RED_LIT)
+    # --- attack_left (4): combo paso 1, garrazo de mano izquierda (arco ascendente) ---
+    b = base.copy(); move_left_arm(b, -2, -1)
+    al0 = compose(b, upper=(-1, 0))
+    glow(al0, [(13, 18), (14, 17), (15, 19), (12, 19)])
+    b = base.copy(); move_left_arm(b, 11, -2)
+    al1 = compose(b, upper=(1, 0))
+    glow(al1, [(29, 17), (31, 18), (28, 18), (30, 19), (32, 17)], IDX_RED_HI, IDX_WHITE)
+    b = base.copy(); move_left_arm(b, 10, 1)
+    al2 = compose(b, upper=(1, 1))
+    glow(al2, [(28, 21), (30, 22), (27, 22), (29, 23)])
+    al3 = compose(base, upper=(0, 1))
+    anims["attack_left"] = {"fps": 16, "loop": False, "frames": [al0, al1, al2, al3]}
 
-    atk1 = compose(base, upper=(2, 0))
-    move_arm(atk1, 3, -1)
-    # tres marcas de garra diagonales (nucleo blanco/hielo, borde rojo)
-    draw_slash(atk1, 37, 8, 44, 16, IDX_WHITE, IDX_RED_LIT)
-    draw_slash(atk1, 38, 12, 45, 20, IDX_WHITE, IDX_RED_LIT, 0.35, 0.72)
-    draw_slash(atk1, 37, 17, 43, 25, IDX_RED_HI, IDX_RED)
-    # chispas rojas en la garra
-    for (x, y) in [(39, 15), (41, 18), (40, 21)]:
-        set_px(atk1, x, y, IDX_RED_HI)
+    # --- attack_right (4): combo paso 2, garrazo de mano derecha (mismo pero opuesto) ---
+    b = base.copy(); move_arm(b, -2, -1)
+    ar0 = compose(b, upper=(-1, 0))
+    glow(ar0, [(34, 17), (35, 16), (33, 19), (36, 18)])
+    b = base.copy(); move_arm(b, 3, -1)
+    ar1 = compose(b, upper=(1, 0))
+    glow(ar1, [(39, 14), (41, 15), (40, 16), (42, 17), (38, 16), (43, 16)], IDX_RED_HI, IDX_WHITE)
+    b = base.copy(); move_arm(b, 2, 1)
+    ar2 = compose(b, upper=(1, 1))
+    glow(ar2, [(40, 21), (42, 22), (39, 22)])
+    ar3 = compose(base, upper=(0, 1))
+    anims["attack_right"] = {"fps": 16, "loop": False, "frames": [ar0, ar1, ar2, ar3]}
 
-    atk2 = compose(base, upper=(1, 0))
-    move_arm(atk2, 2, 0)
-    draw_slash(atk2, 39, 9, 44, 16, IDX_RED_HI, IDX_RED_LIT, 0.5, 0.8)
-    draw_slash(atk2, 39, 18, 44, 24, IDX_RED_LIT, IDX_RED, 0.5, 0.8)
-
-    atk3 = compose(base, upper=(1, 0))
-    atk3 = compose(atk3, upper=(0, 1))
-    anims["attack"] = {"fps": 20, "loop": False, "frames": [atk0, atk1, atk2, atk3]}
+    # --- attack_heavy (5): combo paso 3, garrazo pesado de mano izquierda ---
+    b = base.copy(); move_left_arm(b, -3, -3)
+    ah0 = compose(b, upper=(-1, 0))
+    glow(ah0, [(12, 16), (14, 15), (13, 18)])
+    b = base.copy(); move_left_arm(b, -3, -6)
+    ah1 = compose(b, upper=(-2, 0))
+    glow(ah1, [(10, 13), (12, 11), (14, 12), (13, 14), (15, 13), (11, 15)], IDX_RED_HI, IDX_WHITE)
+    b = base.copy(); move_left_arm(b, 11, -1); move_arm(b, -2, 2)
+    ah2 = compose(b, upper=(2, 1))
+    glow(ah2, [(30, 17), (32, 16), (33, 18), (34, 17), (31, 19), (35, 18)], IDX_RED_HI, IDX_WHITE)
+    b = base.copy(); move_left_arm(b, 9, 3); move_arm(b, -2, 2)
+    ah3 = compose(b, upper=(2, 2))
+    glow(ah3, [(29, 23), (31, 24), (28, 24), (32, 23), (30, 25)], IDX_RED_HI, IDX_WHITE)
+    b = base.copy(); move_left_arm(b, 0, 1)
+    ah4 = compose(b, upper=(0, 1))
+    anims["attack_heavy"] = {"fps": 12, "loop": False, "frames": [ah0, ah1, ah2, ah3, ah4]}
 
     # --- roll (6): hecho bolita girando (rodada en suelo y doble salto en el aire) ---
     anims["roll"] = {"fps": 24, "loop": True, "frames": make_roll_frames(6)}
@@ -341,7 +371,7 @@ def export(anims):
     FRAMES_DIR.mkdir(parents=True, exist_ok=True)
     # Orden y layout de la hoja: filas de 8 columnas
     names = list(anims.keys())
-    order = ["idle", "run", "jump", "attack", "roll", "getup", "parry", "hurt", "death", "cast_howl", "cast_ward"]
+    order = ["idle", "run", "jump", "attack_left", "attack_right", "attack_heavy", "roll", "getup", "parry", "hurt", "death", "cast_howl", "cast_ward"]
     assert set(order) == set(names), (order, names)
     flat = []
     index = {}
