@@ -526,14 +526,79 @@ local wf3 = world({ x = 150, y = 194, w = 10, h = 14 }, Rng.new(5))
 Enemies.update(fc, 0.2, wf3)
 check(fc.x == fx and fc.y == fy and fc.stagger < 0.5, "fantasma aturdido no se mueve")
 
+-- ===== Sprint (doble pulsacion + mantener) y doble salto =====
+local Sprint = require("src.sprint")
+local Jump = require("src.jump")
+local sp = Sprint.new(0.28)
+local dt = 1 / 60
+local function feed(move, frames, new_press)
+  local run = false
+  for i = 1, frames do
+    run = sp:update(move, dt, i == 1 and new_press or false)
+  end
+  return run
+end
+check(feed(1, 1, true) == false, "sprint: una pulsacion camina")
+check(feed(1, 10, false) == false, "sprint: mantener una vez camina")
+check(feed(0, 2, false) == false, "sprint: soltar cancela")
+-- segunda pulsacion dentro de la ventana (0.28s): 1+10+2 frames = ~0.22s
+check(feed(1, 1, true) == true, "sprint: doble pulsacion dentro de ventana corre")
+local held = true
+for i = 1, 60 do
+  if not sp:update(1, dt, false) then held = false end
+end
+check(held, "sprint: mantener tras doble pulsacion sigue corriendo")
+check(sp:update(-1, dt, true) == false, "sprint: cambiar de direccion vuelve a caminar")
+check(sp:update(0, dt, false) == false, "sprint: soltar detiene la carrera")
+-- doble pulsacion demasiado lenta (0.4s > 0.28s)
+local sp2 = Sprint.new(0.28)
+check(sp2:update(1, dt, true) == false, "sprint2: primera pulsacion")
+for i = 1, 24 do sp2:update(0, dt, false) end
+check(sp2:update(1, dt, true) == false, "sprint2: segunda pulsacion tardia no corre")
+-- doble pulsacion en direcciones distintas no corre
+local sp3 = Sprint.new(0.28)
+check(sp3:update(1, dt, true) == false, "sprint3: derecha")
+check(sp3:update(0, dt, false) == false, "sprint3: suelta")
+check(sp3:update(-1, dt, true) == false, "sprint3: izquierda distinta no corre")
+-- mantener sin nueva pulsacion mantiene la carrera; cancelar la corta
+local sp4 = Sprint.new(0.28)
+sp4:update(1, dt, true)
+sp4:update(0, dt, false)
+check(sp4:update(1, dt, true) == true, "sprint4: doble pulsacion")
+for i = 1, 120 do sp4:update(1, dt, false) end
+check(sp4.running == true, "sprint4: sigue corriendo mientras mantiene")
+sp4:cancel()
+check(sp4.running == false, "sprint4: cancelar corta la carrera")
+check(sp4:update(1, dt, false) == false, "sprint4: tras cancelar no reanuda sin doble pulsacion")
+-- reset limpia todo
+sp4:reset()
+check(sp4.running == false and sp4.last_dir == 0 and sp4.last_tap == -100, "sprint: reset completo")
+
+-- Doble salto
+local pj = { vy = 0, jumps_used = 0 }
+check(Jump.try(pj, true, -250) == "jump" and pj.jumps_used == 1 and pj.vy == -250, "salto: primer salto desde suelo")
+check(Jump.try(pj, false, -250) == "double" and pj.jumps_used == 2 and approx(pj.vy, -230), "salto: doble salto en el aire")
+check(Jump.try(pj, false, -250) == nil and pj.jumps_used == 2, "salto: sin tercer salto")
+Jump.reset_on_ground(pj)
+check(pj.jumps_used == 0, "salto: tocar suelo recupera saltos")
+check(Jump.try(pj, true, -250) == "jump" and pj.jumps_used == 1, "salto: vuelve a saltar tras aterrizar")
+-- caer de una plataforma sin haber saltado: se permite un salto en el aire
+local pj2 = { vy = 0, jumps_used = 0 }
+check(Jump.try(pj2, false, -250) == "double" and pj2.jumps_used == 2, "salto: salto aereo tras caer de borde")
+check(Jump.try(pj2, false, -250) == nil, "salto: tras salto aereo no hay otro")
+-- doble salto encadenado a los 2 frames de nuevo reset
+local pj3 = { vy = 100, jumps_used = 0 }
+pj3.jumps_used = 1
+check(Jump.try(pj3, false, -250) == "double", "salto: doble salto con jumps_used=1")
+
 -- ===== Hoja de sprites del hombre lobo =====
 local WF = require("src.werewolf_frames")
 check(WF.image == "assets/werewolf.png", "werewolf: imagen en assets")
 check(WF.cell_w == 48 and WF.cell_h == 32, "werewolf: celda 48x32")
 check(WF.origin_x == 24 and WF.origin_y == 32, "werewolf: pivote pies (24,32)")
-check(WF.cols * WF.rows >= 34, "werewolf: hoja con sitio para 34 frames")
+check(WF.cols * WF.rows >= 39, "werewolf: hoja con sitio para 39 frames")
 local expected_frames = {
-  idle = 4, run = 6, jump = 2, attack = 4, dash = 4, parry = 2,
+  idle = 4, run = 6, jump = 2, attack = 4, roll = 6, getup = 3, parry = 2,
   hurt = 2, death = 5, cast_howl = 3, cast_ward = 2,
 }
 local seen_frames, total_frames = {}, 0
@@ -554,11 +619,11 @@ for name, count in pairs(expected_frames) do
 end
 check(wf_ok, "werewolf: animaciones requeridas presentes")
 for fi in pairs(seen_frames) do total_frames = total_frames + 1 end
-check(total_frames == 34, "werewolf: 34 frames unicos en la hoja (" .. total_frames .. ")")
-for _, name in ipairs({ "idle", "run" }) do
+check(total_frames == 39, "werewolf: 39 frames unicos en la hoja (" .. total_frames .. ")")
+for _, name in ipairs({ "idle", "run", "roll" }) do
   check(WF.animations[name].loop == true, "werewolf: " .. name .. " en bucle")
 end
-for _, name in ipairs({ "attack", "dash", "parry", "hurt", "death", "cast_howl", "cast_ward" }) do
+for _, name in ipairs({ "getup", "attack", "parry", "hurt", "death", "cast_howl", "cast_ward" }) do
   check(WF.animations[name].loop == false, "werewolf: " .. name .. " no en bucle")
 end
 

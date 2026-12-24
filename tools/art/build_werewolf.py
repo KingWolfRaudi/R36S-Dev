@@ -148,6 +148,61 @@ def squash_frame(base, scale_y, scale_x=1.0):
     return out
 
 
+def make_roll_frames(n=6):
+    """Bola de hombre lobo girando (estilo Sonic) para rodada y doble salto."""
+    frames = []
+    cx, cy = 24, H - 9  # centro de la bola: en el suelo (y en el aire coincide con el centro del jugador)
+    for k in range(n):
+        ang = 2.0 * math.pi * k / n
+        cs, sn = math.cos(ang), math.sin(ang)
+        fr = empty()
+        for y in range(H):
+            for x in range(W):
+                dx, dy = x - cx, y - cy
+                r = math.sqrt(dx * dx + dy * dy)
+                if r > 9.3:
+                    continue
+                if r > 7.6:
+                    fr[y, x] = IDX_OUTLINE
+                    continue
+                # coordenadas locales que giran con la bola (u = direccion de la melena)
+                u = dx * cs + dy * sn
+                v = -dx * sn + dy * cs
+                # pelaje con luz desde arriba-izquierda
+                light = -(dx + dy)
+                if u > 0.8 and abs(v) <= 3.1:
+                    # mechon rojo de melena cruzando la bola
+                    if v < -1.2:
+                        idx = IDX_RED_LIT
+                    elif v > 1.6:
+                        idx = IDX_RED_DK1
+                    elif u > 4.2 and abs(v) < 1.2:
+                        idx = IDX_RED_HI
+                    else:
+                        idx = IDX_RED
+                elif u < -2.4 and abs(v - 0.6) < 1.9:
+                    # mancha blanca/hielo del pecho
+                    idx = IDX_WHITE if (u < -3.8 and v < 1.0) else IDX_ICE
+                elif light > 4.5:
+                    idx = IDX_FUR_MID
+                elif light < -4.5:
+                    idx = IDX_FUR_DK0
+                else:
+                    idx = IDX_FUR_DK1
+                fr[y, x] = idx
+        # penacho de cola/puntas rojas sobresaliendo del contorno (gira con la bola)
+        tuft = [(8, 0, IDX_RED_LIT), (9, 0, IDX_RED), (10, 0, IDX_RED_LIT), (9, 1, IDX_RED),
+                (10, 1, IDX_RED), (8, -2, IDX_RED), (9, -2, IDX_RED_LIT), (10, -1, IDX_RED_LIT)]
+        for u, v, c in tuft:
+            dx = int(round(u * cs - v * sn))
+            dy = int(round(u * sn + v * cs))
+            x, y = cx + dx, cy + dy
+            if 0 <= x < W and 0 <= y < H and fr[y, x] == 0:
+                fr[y, x] = c
+        frames.append(fr)
+    return frames
+
+
 def build_animations():
     base = WB.build_base_idx()
     anims = {}
@@ -200,13 +255,16 @@ def build_animations():
     atk3 = compose(atk3, upper=(0, 1))
     anims["attack"] = {"fps": 20, "loop": False, "frames": [atk0, atk1, atk2, atk3]}
 
-    # --- dash (4): agachado proyectado hacia delante con estelas ---
-    dash = []
-    for k in range(4):
-        fr = compose(base, upper=(1 + (k % 2), 2 + (k % 2)), legL=(-3, 0), legR=(3, 0))
-        add_streaks(fr, 6 + k * 3, [19, 23, 27])
-        dash.append(fr)
-    anims["dash"] = {"fps": 16, "loop": False, "frames": dash}
+    # --- roll (6): hecho bolita girando (rodada en suelo y doble salto en el aire) ---
+    anims["roll"] = {"fps": 24, "loop": True, "frames": make_roll_frames(6)}
+
+    # --- getup (3): se desenrosca tras la rodada y vuelve a estar de pie ---
+    getup = [
+        squash_frame(base, 0.58, 1.10),
+        squash_frame(base, 0.78, 1.04),
+        compose(base),
+    ]
+    anims["getup"] = {"fps": 24, "loop": False, "frames": getup}
 
     # --- parry (2): antebrazo/garras alzados delante ---
     parry0 = compose(base)
@@ -283,7 +341,7 @@ def export(anims):
     FRAMES_DIR.mkdir(parents=True, exist_ok=True)
     # Orden y layout de la hoja: filas de 8 columnas
     names = list(anims.keys())
-    order = ["idle", "run", "jump", "attack", "dash", "parry", "hurt", "death", "cast_howl", "cast_ward"]
+    order = ["idle", "run", "jump", "attack", "roll", "getup", "parry", "hurt", "death", "cast_howl", "cast_ward"]
     assert set(order) == set(names), (order, names)
     flat = []
     index = {}

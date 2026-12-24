@@ -9,15 +9,15 @@ Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado entero y c
 - **Mapa híbrido estilo Dead Cells**: grafo conceptual de 9 nodos + biblioteca de 18 salas hechas a mano (ASCII/tabla Lua) + ensamblador con semilla, backtracking y piezas sin repetir; enemigos, cofre, altar y antorchas colocados por reglas sobre anclas.
 - **Grafo de la run**: `Forja Inicial -> Combate A -> [Combate B -> Élite Fantasma | Combate D -> (Tesoro opcional)] -> Forja Media -> Combate C -> Salida`. La bifurcación se elige por la puerta (suelo = rama del espectro; plataforma y puerta alta = rama del tesoro).
 - **Puertas**: 2 tiles de ancho × 2 de alto (32×32 px) para que cruce el sprite del hombre lobo. Se sellan durante el combate y se abren al limpiar la sala.
-- **Hombre lobo**: correr, salto variable, garra (cuerpo a cuerpo), rodada con i-frames, **parry** (refleja proyectiles y aturde melee), habilidad a distancia **Aullido Lejano** y barrera **Amuleto de Sal** (desbloqueables).
-- **Sprite del protagonista**: hoja propia de 34 frames (48×32 por celda, pivote en los pies en 24,32, 16 colores) con animaciones `idle`, `run`, `jump`, `attack`, `dash`, `parry`, `hurt`, `death`, `cast_howl`, `cast_ward`. Sustituye al placeholder geométrico.
+- **Hombre lobo**: caminar, **correr con doble toque + mantener la dirección** (ventana 0,28 s), salto variable, **doble salto en el aire** (reutiliza la animación de bolita), garra (cuerpo a cuerpo), **rodada en bolita que gira y se levanta** con i-frames (0,32 s), **parry** (refleja proyectiles y aturde melee), habilidad a distancia **Aullido Lejano** y barrera **Amuleto de Sal** (desbloqueables).
+- **Sprite del protagonista**: hoja propia de 39 frames (48×32 por celda, pivote en los pies en 24,32, 16 colores) con animaciones `idle`, `run`, `jump`, `attack`, `roll` (bolita girando), `getup` (desenroscarse), `parry`, `hurt`, `death`, `cast_howl`, `cast_ward`. Sustituye al placeholder geométrico.
 - **Hitbox del jugador**: 12×18 px (antes 10×14).
 - **Enemigos** (aún geométricos): aldeano poseído (melee telegrafiado), mastín corrupto (embestida) y **fantasma** (élite flotante: teletransporte, orbes espectrales reflejables, fase 2 al 50 %).
 - **Fragmentos de alma**: los sueltan los enemigos y el cofre. **Al morir se pierde el 50 % de los fragmentos del run sin gastar** (redondeo a favor del jugador); el resto pasa al banco. Al ganar pasan el 100 %. El banco no se pierde.
 - **Dos Forjas de Alma**: la **Inicial** (principio del run) vende mejoras permanentes con el banco; la **Media** (garantizada a mitad de run) vende compras temporales del run (curación, +daño, escudo). El 100 % de run acaba en la Salida (Puerta del Averno).
 - **Guardado** `clave=valor` atómico en `$XDG_DATA_HOME`: banco, niveles de mejora, desbloqueos, runs, muertes, victorias, mejor tiempo (`identity = countersouls`). Reinicio rápido por reinvocación al morir.
 - **Contrato S1**: vsync + cap explícito 60 fps, mando SDL `GameController` + teclado, Fn+Start sale, SFX sintetizados (placeholder), arte de escenario/enemigos aún geométrico.
-- Tests puros: `tests/run.lua` (Lua 5.1+/5.4, sin LÖVE), 4706 comprobaciones.
+- Tests puros: `tests/run.lua` (Lua 5.1+/5.4, sin LÖVE), 4735 comprobaciones.
 
 ## Ejecutable Windows (para probar)
 
@@ -45,9 +45,10 @@ Resumen; tabla completa, diagrama y notas de detección del mando en [`CONTROLES
 | Acción | Mando (Xbox / SDL) | Teclado |
 |---|---|---|
 | Mover | Stick izq. / cruceta | Flechas / WASD |
-| Saltar / confirmar | A | Z / Espacio / C |
+| Correr | Doble toque + mantener dirección | Igual |
+| Saltar / confirmar | A (en el aire: doble salto en bolita) | Z / Espacio / C (segundo toque en el aire) |
 | Garra | X | X / J / V |
-| Rodada / cerrar | B | Shift izq. / B / K |
+| Rodada (bolita) / cerrar | B | Shift izq. / B / K |
 | Parry | Y | E / L |
 | Aullido (distancia) | RB / R2 | U / G |
 | Amuleto (barrera) | LB / L2 | I / H |
@@ -74,6 +75,8 @@ countersouls/gamedata/
   src/economy.lua               fragmentos, mejoras, objetos, perdida al morir (puro)
   src/run.lua                   estado de run, muerte/victoria, fragmentos (puro)
   src/enemies.lua               specs + IA de aldeano, mastin y fantasma (puro)
+  src/sprint.lua                carrera por doble pulsacion + mantener (puro)
+  src/jump.lua                  salto y doble salto (puro)
   src/werewolf_frames.lua       metadatos de animaciones (generado; indices 1-based)
   src/physics.lua               AABB sobre tiles, one-way (puro)
   src/util.lua, src/scale.lua   utilidades y escalado entero (puro)
@@ -107,16 +110,17 @@ tools/art/build_werewolf.py        genera frames, hoja, metadatos Lua, GIFs y pr
 
 - **Origen**: concept `art/concept/werewolf_concept.jpg` (1024×1024, fondo de cuadros incrustado). `clean_concept.py` elimina fondo, huecos interiores y línea de suelo; `werewolf_base.py` reduce a pixel-art, aplica la paleta maestra de 16 colores y lo espeja para mirar a la derecha.
 - **Paleta** (16): contorno casi negro, 5 azules de pelaje, hielo, blanco, 5 rojos de melena/garra, ojo y sombra.
-- **Formato**: hoja 8 columnas × 5 filas de celdas 48×32 (384×160), pivote de dibujo en pies `(24, 32)`, frames indexados 1..34.
+- **Formato**: hoja 8 columnas × 5 filas de celdas 48×32 (384×160), pivote de dibujo en pies `(24, 32)`, frames indexados 1..39.
 - **Animaciones**:
 
 | Tag | Frames | FPS | Bucle |
 |---|---|---|---|
 | `idle` | 4 | 4 | sí |
-| `run` | 6 | 12 | sí |
+| `run` | 6 | 12 (18 al correr) | sí |
 | `jump` | 2 | 8 | no (subida/caída por `vy`) |
 | `attack` | 4 | 20 | no (sincronizado con `ATTACK_TIME` 0,16 s) |
-| `dash` | 4 | 16 | no |
+| `roll` | 6 | 24 | sí (rodada en suelo y bolita del doble salto) |
+| `getup` | 3 | 24 | no (desenroscarse tras la rodada) |
 | `parry` | 2 | 14 | no |
 | `hurt` | 2 | 12 | no |
 | `death` | 5 | 10 | no |
@@ -172,9 +176,9 @@ El probe escribe `probe.txt` y `probe.png` en el directorio de guardado (`%APPDA
 
 ## Validación
 
-- **PC (LÖVE 11.5 Windows, `lovec.exe`, 2026-12-24, con sprite del hombre lobo y puertas de 2 tiles)**: probe/autoplay 55 s desde save limpio (`--seed 7`): 59 fps, 0 muertes, 2 victorias, mejor tiempo 25.12 s, `probe.txt`/`probe.png` OK. Detalle en [`STACK.md`](STACK.md).
+- **PC (LÖVE 11.5 Windows, `lovec.exe`, 2026-12-24, con sprite del hombre lobo, puertas de 2 tiles, sprint, rodada en bolita y doble salto)**: probe/autoplay 55 s desde save limpio (`--seed 7`): 59 fps, 0 muertes, 2 victorias, mejor tiempo 24.37 s, `probe.txt`/`probe.png` OK. QA con teclado simulado: doble toque + mantener corre a ~134 px/s, la rodada muestra la bolita y se levanta, y el doble salto muestra la bolita en el aire y recupera el salto al aterrizar. Detalle en [`STACK.md`](STACK.md).
 - **R36S**: pendiente de copiar el puerto y probar runtime `love_11.5`, mando, fps, guardado y soak propio de 60 min con cargador desconectado (confirmación previa del usuario).
-- **Tests puros**: 4706 comprobaciones en verde (piezas con puertas de 2 tiles, grafo, 200 semillas de ensamblado, población, economía, pérdida 50 %, save, IA de enemigos, física y metadatos de la hoja de sprites).
+- **Tests puros**: 4735 comprobaciones en verde (piezas con puertas de 2 tiles, grafo, 200 semillas de ensamblado, población, economía, pérdida 50 %, save, IA de enemigos, física, sprint, doble salto y metadatos de la hoja de sprites).
 
 ## Próximos pasos
 

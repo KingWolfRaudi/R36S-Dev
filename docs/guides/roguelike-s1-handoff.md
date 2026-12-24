@@ -73,7 +73,7 @@ Guía para arrancar/continuar el roguelike de acción **en una sesión nueva** s
 - Ya cerrado: F1 (3 runtimes en consola), F2 (plantillas/CI/validador), F3 (calibración térmica + opcionales + capacidad real de batería), Vania Slice S1 (PC + R36S probe) y spike web love.js.
 - **No hecho / no bloqueante**:
   - Assets reales (pixel-art Aseprite, música OGG) y prueba física jugable de Vania Slice con mando real.
-  - **Counter Souls** (`games/counter-souls/`, bioma 1 Nueva Tarsia): MVP implementado (grafo 9 nodos, 18 piezas, 3 enemigos, 2 forjas, economía y save, tests puros). Protagonista con hoja de sprites propia (34 frames, `art/werewolf/`, pipeline `tools/art/` + LibreSprite en `D:\tools\LibreSprite`), puertas de 2 tiles e hitbox 12×18. Pendiente: sprites de enemigos/entorno, validación en R36S con mando real, soak propio de 60 min en descarga, audio real, balance de dificultad y lore entre runs.
+  - **Counter Souls** (`games/counter-souls/`, bioma 1 Nueva Tarsia): MVP implementado (grafo 9 nodos, 18 piezas, 3 enemigos, 2 forjas, economía y save, tests puros). Protagonista con hoja de sprites propia (39 frames, 11 animaciones; `art/werewolf/`, pipeline `tools/art/` + LibreSprite en `D:\tools\LibreSprite`), puertas de 2 tiles e hitbox 12×18; carrera con doble toque + mantener, rodada en bolita con getup y doble salto en bolita. Pendiente: sprites de enemigos/entorno, validación en R36S con mando real, soak propio de 60 min en descarga, audio real, balance de dificultad y lore entre runs.
   - F4 (Godot 4 en R36S): spike opcional no bloqueante, sin validar; no adoptar sin medición.
   - Latencia de input extremo a extremo sin medir.
   - Sustituir la batería (o asumir ~1.4 h de autonomía) para sesiones largas.

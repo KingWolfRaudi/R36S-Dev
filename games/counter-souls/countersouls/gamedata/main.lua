@@ -16,28 +16,47 @@ local Economy = require("src.economy")
 local Run = require("src.run")
 local Enemies = require("src.enemies")
 local WerewolfFrames = require("src.werewolf_frames")
+local Sprint = require("src.sprint")
+local Jump = require("src.jump")
 
 local BASE_W, BASE_H = 320, 240
 local TS = 16
 local FLOOR_Y = 13 * TS
 local GRAVITY = 700
 local MAX_FALL = 320
-local RUN_SPEED = 82
+local WALK_SPEED = 82
+local SPRINT_SPEED = 135
+local SPRINT_WINDOW = 0.28
 local JUMP_V = -250
 local PLAYER_W, PLAYER_H = 12, 18
 local ATTACK_TIME = 0.16
 local ATTACK_CD = 0.32
 local ATTACK_W = 26
 local HURT_ANIM_TIME = 0.20
-local DASH_TIME = 0.18
+local DASH_TIME = 0.32
+local DASH_ROLL_TIME = 0.24
+local GETUP_TIME = DASH_TIME - DASH_ROLL_TIME
 local DASH_CD = 0.60
 local DASH_SPEED = 175
+local AIR_ROLL_TIME = 0.24
 local PARRY_TIME = 0.16
 local PARRY_CD = 0.55
 local ABILITY_CD = 2.5
 local WARD_TIME = 3.0
 local WARD_CD = 8.0
 local INVULN_TIME = 1.0
+-- Constantes de juego agrupadas: update_play las lee via TUNE para no superar
+-- el limite de 60 upvalues por funcion de LuaJIT.
+local TUNE = {
+  WALK_SPEED = WALK_SPEED, SPRINT_SPEED = SPRINT_SPEED,
+  JUMP_V = JUMP_V,
+  ATTACK_TIME = ATTACK_TIME, ATTACK_CD = ATTACK_CD,
+  DASH_TIME = DASH_TIME, DASH_CD = DASH_CD, DASH_SPEED = DASH_SPEED,
+  AIR_ROLL_TIME = AIR_ROLL_TIME,
+  PARRY_TIME = PARRY_TIME, PARRY_CD = PARRY_CD,
+  ABILITY_CD = ABILITY_CD, WARD_TIME = WARD_TIME, WARD_CD = WARD_CD,
+  GRAVITY = GRAVITY, MAX_FALL = MAX_FALL,
+}
 local FRAME_CAP = 1 / 60
 local ELITE_DMG = 2
 local CHEST_FRAGS = 12
@@ -71,8 +90,10 @@ local autoplay = false
 local seed_base = nil
 local run_index = 0
 local bot = { jump_timer = 0, stuck_t = 0, last_x = 0, forge_done = {} }
+local sprint = Sprint.new(SPRINT_WINDOW)
+local manual_prev_move = 0
 local frame_started_at = 0
-local intent = { move = 0, jump = false, attack = false, dash = false, parry = false, ability = false, ward = false, interact = false }
+local intent = { move = 0, run = false, jump = false, attack = false, dash = false, parry = false, ability = false, ward = false, interact = false }
 local world = {}
 local probe = { enabled = false, elapsed = 0, duration = 5, lines = {}, written = false, shot = false, quit = false }
 local stars, skyline = {}, {}
@@ -255,6 +276,11 @@ local function enter_node(id, entry)
   player.attack_timer, player.dash_timer, player.parry_timer = 0, 0, 0
   player.invuln = math.max(player.invuln or 0, 0.6)
   player.knock = 0
+  player.running = false
+  player.jumps_used = 0
+  player.air_roll_timer = 0
+  sprint:cancel()
+  manual_prev_move = 0
   door_guard = true
   interact_lock = 0.3
   bot.stuck_t = 0
@@ -343,6 +369,7 @@ local function new_player()
     vx = 0, vy = 0, on_ground = false, facing = 1,
     hp = stats.max_hp, max_hp = stats.max_hp, base_dmg = stats.dmg,
     invuln = 0.8, knock = 0, hurt_anim = 0,
+    running = false, jumps_used = 0, air_roll_timer = 0,
     attack_timer = 0, attack_cd = 0, attack_id = 0,
     dash_timer = 0, dash_cd = 0, dash_dir = 1,
     parry_timer = 0, parry_cd = 0, parry_flash = 0,
@@ -372,6 +399,8 @@ local function new_run()
   enemies, projectiles, pickups, sparks = {}, {}, {}, {}
   player = new_player()
   bot.jump_timer, bot.stuck_t, bot.last_x, bot.forge_done = 0, 0, 0, {}
+  sprint:reset()
+  manual_prev_move = 0
   counters.runs = counters.runs + 1
   last_death, last_victory = nil, nil
   state = "play"
@@ -428,6 +457,10 @@ local function hurt_player(dmg, from_x)
   p.hp = p.hp - dmg
   p.invuln = INVULN_TIME
   p.hurt_anim = HURT_ANIM_TIME
+  p.running = false
+  p.air_roll_timer = 0
+  sprint:cancel()
+  manual_prev_move = 0
   local dir = (from_x and (p.x + p.w / 2) < from_x) and -1 or 1
   if from_x == nil then dir = -p.facing end
   p.vx = dir * 135
@@ -492,13 +525,18 @@ local function apply_attack_hits()
 end
 
 local function reserve_intent()
-  intent.move, intent.jump, intent.attack, intent.dash = 0, false, false, false
+  intent.move, intent.run, intent.jump, intent.attack = 0, false, false, false
+  intent.dash = false
   intent.parry, intent.ability, intent.ward, intent.interact = false, false, false, false
 end
 
-local function manual_intent()
+local function manual_intent(dt)
   reserve_intent()
-  intent.move = input:move_x()
+  local move = input:move_x()
+  local new_press = (move ~= 0 and move ~= manual_prev_move)
+  manual_prev_move = move
+  intent.run = sprint:update(move, dt, new_press)
+  intent.move = move
   intent.jump = input:pressed("jump")
   intent.attack = input:down("attack")
   intent.dash = input:pressed("dash")
@@ -717,7 +755,7 @@ local function update_play(dt)
   run.time = run.time + dt
   interact_lock = math.max(0, interact_lock - dt)
 
-  if autoplay then bot_intent(dt) else manual_intent() end
+  if autoplay then bot_intent(dt) else manual_intent(dt) end
 
   -- Timers
   p.invuln = math.max(0, p.invuln - dt)
@@ -733,23 +771,24 @@ local function update_play(dt)
   p.ability_cd = math.max(0, p.ability_cd - dt)
   p.ward_cd = math.max(0, p.ward_cd - dt)
   p.ward_timer = math.max(0, p.ward_timer - dt)
+  p.air_roll_timer = math.max(0, p.air_roll_timer - dt)
 
   -- Acciones
   if intent.dash and p.dash_cd <= 0 and p.dash_timer <= 0 then
     p.dash_dir = (intent.move ~= 0) and intent.move or p.facing
     p.facing = p.dash_dir
-    p.dash_timer = DASH_TIME
-    p.dash_cd = DASH_CD
+    p.dash_timer = TUNE.DASH_TIME
+    p.dash_cd = TUNE.DASH_CD
     p.facing = p.dash_dir
     audio:play("dash")
   end
   if intent.parry and p.parry_cd <= 0 then
-    p.parry_timer = PARRY_TIME
-    p.parry_cd = PARRY_CD
+    p.parry_timer = TUNE.PARRY_TIME
+    p.parry_cd = TUNE.PARRY_CD
     audio:play("blip")
   end
   if intent.ability and p.has_ability and p.ability_cd <= 0 then
-    p.ability_cd = ABILITY_CD
+    p.ability_cd = TUNE.ABILITY_CD
     projectiles[#projectiles + 1] = {
       owner = "player", kind = "howl",
       x = p.x + p.w / 2 + p.facing * 7 - 6, y = p.y + 4, w = 12, h = 6,
@@ -758,36 +797,52 @@ local function update_play(dt)
     audio:play("howl")
   end
   if intent.ward and p.has_ward and p.ward_cd <= 0 and p.ward_timer <= 0 then
-    p.ward_timer = WARD_TIME
-    p.ward_cd = WARD_CD
+    p.ward_timer = TUNE.WARD_TIME
+    p.ward_cd = TUNE.WARD_CD
     audio:play("open")
   end
 
-  -- Movimiento horizontal / salto
+  -- Movimiento horizontal / salto / doble salto
+  if p.on_ground then
+    Jump.reset_on_ground(p)
+    p.air_roll_timer = 0
+  end
+  local sprinting = (intent.run and intent.move ~= 0 and p.dash_timer <= 0 and p.knock <= 0) or false
+  p.running = sprinting
   if p.knock <= 0 then
     if p.dash_timer > 0 then
-      p.vx = p.dash_dir * DASH_SPEED
+      p.vx = p.dash_dir * TUNE.DASH_SPEED
     else
-      p.vx = intent.move * RUN_SPEED
+      p.vx = intent.move * (sprinting and TUNE.SPRINT_SPEED or TUNE.WALK_SPEED)
       if intent.move ~= 0 then p.facing = intent.move end
     end
   end
-  if intent.jump and p.on_ground then
-    p.vy = JUMP_V
-    p.on_ground = false
-    audio:play("jump")
+  if intent.jump then
+    local jump_result = Jump.try(p, p.on_ground, TUNE.JUMP_V)
+    if jump_result then
+      p.on_ground = false
+      if jump_result == "jump" then
+        p.air_roll_timer = 0
+        audio:play("jump")
+      else
+        -- doble salto: bolita girando en el aire (reutiliza la animacion de rodada)
+        p.air_roll_timer = TUNE.AIR_ROLL_TIME
+        audio:play("jump2")
+        add_sparks(p.x + p.w / 2, p.y + p.h, 6, "cyan", 55)
+      end
+    end
   end
   if p.vy < -120 and not autoplay and not input:down("jump") then
     p.vy = -120 -- salto variable
   end
   if intent.attack and p.attack_cd <= 0 and p.dash_timer <= 0 then
-    p.attack_timer = ATTACK_TIME
-    p.attack_cd = ATTACK_CD
+    p.attack_timer = TUNE.ATTACK_TIME
+    p.attack_cd = TUNE.ATTACK_CD
     p.attack_id = p.attack_id + 1
     audio:play("slash")
   end
 
-  p.vy = math.min(MAX_FALL, p.vy + GRAVITY * dt)
+  p.vy = math.min(TUNE.MAX_FALL, p.vy + TUNE.GRAVITY * dt)
   Physics.move(p, dt, TS, tile_query)
   p.x = clamp(p.x, 1, piece.w * TS - p.w - 1)
 
@@ -1467,7 +1522,13 @@ local function werewolf_pick_anim()
     return "death", clamp(math.floor(state_timer * a.death.fps) + 1, 1, #a.death.frames)
   end
   if p.dash_timer > 0 then
-    return "dash", frame_from(1 - p.dash_timer / DASH_TIME, #a.dash.frames)
+    local since = DASH_TIME - p.dash_timer
+    if since < DASH_ROLL_TIME then
+      local n = #a.roll.frames
+      return "roll", math.floor(since * a.roll.fps) % n + 1
+    end
+    local gp = clamp((since - DASH_ROLL_TIME) / GETUP_TIME, 0, 0.999)
+    return "getup", frame_from(gp, #a.getup.frames)
   end
   if p.attack_timer > 0 then
     return "attack", frame_from(1 - p.attack_timer / ATTACK_TIME, #a.attack.frames)
@@ -1491,12 +1552,18 @@ local function werewolf_pick_anim()
     local idx = (p.parry_timer > 0 or p.parry_flash > 0.08) and 2 or 1
     return "parry", clamp(idx, 1, #a.parry.frames)
   end
+  if p.air_roll_timer > 0 and not p.on_ground then
+    local since = AIR_ROLL_TIME - p.air_roll_timer
+    local n = #a.roll.frames
+    return "roll", math.floor(since * a.roll.fps) % n + 1
+  end
   if not p.on_ground then
     return "jump", (p.vy < 0) and 1 or 2
   end
   if math.abs(p.vx) > 10 and p.knock <= 0 then
     local n = #a.run.frames
-    return "run", math.floor(run.time * a.run.fps) % n + 1
+    local fps = p.running and (a.run.fps * 1.5) or a.run.fps
+    return "run", math.floor(run.time * fps) % n + 1
   end
   local n = #a.idle.frames
   return "idle", math.floor(run.time * a.idle.fps) % n + 1
@@ -1599,15 +1666,16 @@ local function draw_hud()
   end
 
   -- Aviso de forja cercana
+  local show_hints = (run_index == 1 and run.time < 8 and state == "play")
   local altar = room_data.altar
   if altar and state == "play" and interact_lock <= 0 and p.on_ground
     and math.abs((p.x + p.w / 2) - altar.cx) < 24 then
     love.graphics.setColor(1.0, 0.85, 0.45, 0.7 + 0.3 * math.sin(elapsed * 6))
-    love.graphics.printf("Arriba: Forja de Alma", 0, 216, BASE_W, "center")
+    love.graphics.printf("Arriba: Forja de Alma", 0, show_hints and 200 or 216, BASE_W, "center")
   end
 
   -- Ayuda inicial en la primera run
-  if run_index == 1 and run.time < 8 and state == "play" then
+  if show_hints then
     love.graphics.setColor(0.82, 0.8, 0.9, 0.85)
     love.graphics.printf("A saltar  X garra  B rodada  Y parry", 0, 218, BASE_W, "center")
     love.graphics.printf("RB aullido  LB amuleto  Arriba forja", 0, 228, BASE_W, "center")

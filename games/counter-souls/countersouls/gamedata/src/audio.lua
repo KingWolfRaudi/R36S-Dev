@@ -43,6 +43,11 @@ function Audio.new()
     return square((300 + 220 * p) * t) * 0.32 * env(p, 0.05, 0.6)
   end), 0.3)
 
+  add("jump2", make_sound(0.15, function(t, p)
+    local freq = 420 + 320 * p
+    return (square(freq * t) * 0.55 + saw(freq * 0.5 * t) * 0.25) * 0.38 * env(p, 0.04, 0.6)
+  end), 0.32)
+
   add("slash", make_sound(0.09, function(t, p)
     return saw((850 - 600 * p) * t) * 0.42 * env(p, 0.02, 0.7)
   end), 0.36)

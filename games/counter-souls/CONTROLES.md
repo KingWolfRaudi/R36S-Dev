@@ -11,9 +11,10 @@ El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos
 | Acción | Botón (Xbox / SDL) | R36S (logical) | Alternativa teclado |
 |---|---|---|---|
 | Mover | Stick izquierdo / cruceta izquierda | Stick / cruceta | Flechas o A / D |
-| Saltar / confirmar | **A** | A (derecha, `a`) | Z / Espacio / C |
+| Correr | **Doble toque + mantener** la dirección (ventana 0,28 s) | Igual | Igual |
+| Saltar / confirmar | **A** (en el aire: **doble salto** en bolita) | A (derecha, `a`) | Z / Espacio / C (segundo toque en el aire: doble salto) |
 | Garra (ataque) | **X** | X (arriba, `x`) | X / J / V |
-| Rodada (i-frames) / cerrar | **B** | B (abajo, `b`) | Shift izq. / B / K |
+| Rodada (bolita, i-frames) / cerrar | **B** | B (abajo, `b`) | Shift izq. / B / K |
 | Parry | **Y** | Y (izquierda, `y`) | E / L |
 | Aullido Lejano (distancia) | **RB** o **R2** | RB / R2 | U / G |
 | Amuleto de Sal (barrera) | **LB** o **L2** | LB / L2 | I / H |
@@ -23,6 +24,9 @@ El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos
 | Salir directo al escritorio | **Guide + Start** | Fn + Start | Ctrl + Q |
 
 Notas:
+- **Correr**: pulsa y suelta la dirección, y vuelve a pulsarla y mantenerla en menos de 0,28 s. Al soltar o cambiar de dirección se vuelve a caminar. El botín/golpe cancela la carrera.
+- **Rodada** (B): el lobo se hace bolita, gira y se levanta (0,32 s, invulnerable mientras rueda).
+- **Doble salto**: pulsa A otra vez en el aire; el lobo se convierte en bolita girando y da un segundo impulso. Al tocar suelo se recupera.
 - Los gatillos **L2/R2** se leen como ejes SDL (umbral > 0,5), no como botones; por eso comparten acción con LB/RB.
 - **Interactuar** es solo cruceta arriba (teclado: Arriba / W). El stick hacia arriba no abre la forja.
 
