@@ -734,17 +734,6 @@ check(CV.animations.heavy.frames[1][3] == 46 and CV.animations.heavy.frames[1][4
 check(CV.animations.light_up.frames[1][3] < CV.animations.heavy.frames[1][3], "claw vfx: pesado mas grande que ligero")
 check(CV.sheet_w == 264 and CV.sheet_h == 32, "claw vfx: hoja 264x32")
 
--- ===== Hoja aparte del galope a cuatro patas =====
-local WSF = require("src.werewolf_sprint_frames")
-check(WSF.image == "assets/werewolf_sprint.png", "sprint: imagen en assets aparte")
-check(WSF.cell_w == 64 and WSF.cell_h == 36, "sprint: celda 64x36")
-check(WSF.cols == 8 and WSF.rows == 1, "sprint: 8 frames en fila")
-check(WSF.origin_x == 32 and WSF.origin_y == 34, "sprint: pivote pies (32,34)")
-local sp_anim = WSF.animations.sprint
-check(sp_anim ~= nil and #sp_anim.frames == 8, "sprint: animacion sprint con 8 frames")
-check(sp_anim and sp_anim.fps == 18 and sp_anim.loop == true, "sprint: 18 fps en bucle")
-check(sp_anim and sp_anim.frames[1] == 1 and sp_anim.frames[8] == 8, "sprint: frames 1..8")
-
 -- ===== Hoja de sprites del hombre lobo =====
 local WF = require("src.werewolf_frames")
 check(WF.image == "assets/werewolf.png", "werewolf: imagen en assets")
