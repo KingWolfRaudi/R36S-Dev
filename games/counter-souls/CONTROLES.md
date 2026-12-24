@@ -11,7 +11,7 @@ El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos
 | Acción | Botón (Xbox / SDL) | R36S (logical) | Alternativa teclado |
 |---|---|---|---|
 | Mover | Stick izquierdo / cruceta izquierda | Stick / cruceta | Flechas o A / D |
-| Correr | **Doble toque + mantener** la dirección (ventana 0,28 s) | Igual | Igual |
+| Correr | **Doble toque + mantener** la dirección (ventana 0,28 s); el lobo galopa a cuatro patas | Igual | Igual |
 | Saltar / confirmar | **A** (en el aire: **doble salto** en bolita) | A (derecha, `a`) | Z / Espacio / C (segundo toque en el aire: doble salto) |
 | Garra (combo de 3) | **X** | X (arriba, `x`) | X / J / V |
 | Rodada (bolita, i-frames) / cerrar | **B** | B (abajo, `b`) | Shift izq. / B / K |

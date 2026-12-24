@@ -32,7 +32,7 @@ Teclado: flechas/WASD mover, Z/Espacio/C saltar (y doble salto en el aire),
 X/J/V garra (X repetida o mantenida = combo de 3 garrazos),
 Shift izq./B/K rodada, E/L parry, U/G aullido, I/H amuleto,
 Arriba/W interactuar, P/Enter pausa, Esc/Backspace atras, Ctrl+Q salir.
-Para correr: doble toque + mantener la misma direccion.
+Para correr: doble toque + mantener la misma direccion (galopa a cuatro patas).
 En el combo puedes girar con la direccion durante la recuperacion de cada garrazo;
 el siguiente golpe sale hacia el nuevo lado.
 

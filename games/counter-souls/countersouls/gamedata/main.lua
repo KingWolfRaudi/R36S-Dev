@@ -16,6 +16,7 @@ local Economy = require("src.economy")
 local Run = require("src.run")
 local Enemies = require("src.enemies")
 local WerewolfFrames = require("src.werewolf_frames")
+local WerewolfSprintFrames = require("src.werewolf_sprint_frames")
 local ClawVFX = require("src.claw_vfx_frames")
 local Combo = require("src.combo")
 local Sprint = require("src.sprint")
@@ -70,6 +71,7 @@ local SPARK_COLORS = {
 -- ===== Estado global =====
 local canvas, hud_font, title_font
 local werewolf = nil
+local werewolf_sprint = nil
 local claw_vfx = nil
 local input, audio = { play = function() end, stop_all = function() end }, nil
 local saved, profile, stats
@@ -1093,6 +1095,18 @@ function love.load(args)
   end
   werewolf = { image = wimg, quads = wquads }
 
+  -- Hoja aparte del galope a cuatro patas (al correr con doble toque + mantener)
+  local simg = love.graphics.newImage(WerewolfSprintFrames.image)
+  simg:setFilter("nearest", "nearest")
+  local squads = {}
+  for fi = 0, WerewolfSprintFrames.cols * WerewolfSprintFrames.rows - 1 do
+    local col = fi % WerewolfSprintFrames.cols
+    local row = math.floor(fi / WerewolfSprintFrames.cols)
+    squads[fi + 1] = love.graphics.newQuad(col * WerewolfSprintFrames.cell_w, row * WerewolfSprintFrames.cell_h,
+      WerewolfSprintFrames.cell_w, WerewolfSprintFrames.cell_h, simg:getDimensions())
+  end
+  werewolf_sprint = { image = simg, quads = squads }
+
   -- Hoja de VFX de zarpazos (assets/claw_vfx.png + rects generados)
   local cimg = love.graphics.newImage(ClawVFX.image)
   cimg:setFilter("nearest", "nearest")
@@ -1608,9 +1622,13 @@ local function werewolf_pick_anim()
     return "jump", (p.vy < 0) and 1 or 2
   end
   if math.abs(p.vx) > 10 and p.knock <= 0 then
+    if p.running and werewolf_sprint then
+      local sp = WerewolfSprintFrames.animations.sprint
+      local n = #sp.frames
+      return "sprint", math.floor(run.time * sp.fps) % n + 1
+    end
     local n = #a.run.frames
-    local fps = p.running and (a.run.fps * 1.5) or a.run.fps
-    return "run", math.floor(run.time * fps) % n + 1
+    return "run", math.floor(run.time * a.run.fps) % n + 1
   end
   local n = #a.idle.frames
   return "idle", math.floor(run.time * a.idle.fps) % n + 1
@@ -1620,9 +1638,13 @@ local function draw_player()
   local p = player
   if werewolf then
     local anim_name, idx = werewolf_pick_anim()
-    local def = WerewolfFrames.animations[anim_name]
+    local sheet_image, sheet_quads, sheet_defs = werewolf.image, werewolf.quads, WerewolfFrames
+    if anim_name == "sprint" and werewolf_sprint then
+      sheet_image, sheet_quads, sheet_defs = werewolf_sprint.image, werewolf_sprint.quads, WerewolfSprintFrames
+    end
+    local def = sheet_defs.animations[anim_name]
     local frame_no = def.frames[clamp(idx, 1, #def.frames)]
-    local quad = werewolf.quads[frame_no]
+    local quad = sheet_quads[frame_no]
     local alpha = 1
     if p.invuln > 0 and p.hurt_anim <= 0 and p.dash_timer <= 0
       and math.floor(elapsed * 20) % 2 == 0 then
@@ -1631,9 +1653,9 @@ local function draw_player()
     local r, g, b = 1, 1, 1
     if p.hurt_anim > 0 then r, g, b = 1.0, 0.62, 0.62 end
     love.graphics.setColor(r, g, b, alpha)
-    love.graphics.draw(werewolf.image, quad,
+    love.graphics.draw(sheet_image, quad,
       p.x + p.w / 2, p.y + p.h, 0, p.facing, 1,
-      WerewolfFrames.origin_x, WerewolfFrames.origin_y)
+      sheet_defs.origin_x, sheet_defs.origin_y)
     love.graphics.setColor(1, 1, 1, 1)
   end
 

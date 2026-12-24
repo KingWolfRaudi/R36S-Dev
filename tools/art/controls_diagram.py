@@ -110,7 +110,7 @@ centered(BX, BY + 42, "A", 19, (20, 18, 32), True)
 # Etiquetas izquierda
 text(42, 246, "Mover", 20, (255, 214, 112), True)
 text(42, 272, "Stick izquierdo o cruceta", 15, (214, 208, 235))
-text(42, 292, "Doble toque + mantener: correr", 14, (150, 220, 170))
+text(42, 292, "Doble toque + mantener: correr (4 patas)", 14, (150, 220, 170))
 line(206, 268, 362, 250)
 
 text(42, 330, "Forja de Alma", 20, (255, 214, 112), True)
