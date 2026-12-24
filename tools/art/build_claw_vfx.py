@@ -21,8 +21,8 @@ OUT = ROOT / "art" / "vfx" / "claw_rips"
 GAME_ASSETS = ROOT / "games" / "counter-souls" / "countersouls" / "gamedata" / "assets"
 GAME_SRC = ROOT / "games" / "counter-souls" / "countersouls" / "gamedata" / "src"
 
-LIGHT_W, LIGHT_H = 36, 25
-HEAVY_W, HEAVY_H = 58, 40
+LIGHT_W, LIGHT_H = 30, 21
+HEAVY_W, HEAVY_H = 46, 32
 HEAVY_FLIP = True  # True = zarpazo pesado descendente (golpe desde arriba)
 
 # Paleta VFX: 0 transparente; 1..7 rojos/ascuas/blanco (coherente con la paleta del lobo)
@@ -165,9 +165,9 @@ def main():
     lua.append('  image = "assets/claw_vfx.png",')
     lua.append(f"  sheet_w = {sheet_w}, sheet_h = {sheet_h},")
     lua.append("  animations = {")
-    lua.append(f"    light_up = {{ fps = 20, offset_x = 18, offset_y = -1, frames = {{ {frames_lua(['light_up_0', 'light_up_1'])} }} }},")
-    lua.append(f"    light_down = {{ fps = 20, offset_x = 18, offset_y = -1, frames = {{ {frames_lua(['light_down_0', 'light_down_1'])} }} }},")
-    lua.append(f"    heavy = {{ fps = 14, offset_x = 27, offset_y = -2, frames = {{ {frames_lua(['heavy_0', 'heavy_1', 'heavy_2'])} }} }},")
+    lua.append(f"    light_up = {{ fps = 20, offset_x = 15, offset_y = -1, frames = {{ {frames_lua(['light_up_0', 'light_up_1'])} }} }},")
+    lua.append(f"    light_down = {{ fps = 20, offset_x = 15, offset_y = -1, frames = {{ {frames_lua(['light_down_0', 'light_down_1'])} }} }},")
+    lua.append(f"    heavy = {{ fps = 14, offset_x = 22, offset_y = -2, frames = {{ {frames_lua(['heavy_0', 'heavy_1', 'heavy_2'])} }} }},")
     lua.append("  },")
     lua.append("}")
     lua.append("")

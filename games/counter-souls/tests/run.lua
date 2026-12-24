@@ -599,6 +599,9 @@ check(Combo.STEPS[1].damage_mult == 1 and Combo.STEPS[2].damage_mult == 1 and Co
 check(approx(Combo.STEPS[1].duration, 0.24) and approx(Combo.STEPS[2].duration, 0.24) and approx(Combo.STEPS[3].duration, 0.46), "combo: duraciones 0.24/0.24/0.46")
 check(Combo.STEPS[3].reach > Combo.STEPS[1].reach and Combo.STEPS[3].lunge > Combo.STEPS[1].lunge, "combo: pesado con mas alcance y avance")
 check(Combo.STEPS[3].stagger > 0 and Combo.STEPS[1].stagger == 0, "combo: pesado aturde")
+check(Combo.STEPS[1].reach == 24 and Combo.STEPS[1].height == 10 and Combo.STEPS[1].lunge == 5, "combo: hitbox ligero 24x10, avance 5")
+check(Combo.STEPS[2].reach == 24 and Combo.STEPS[2].height == 10 and Combo.STEPS[2].lunge == 5, "combo: hitbox ligero opuesto 24x10")
+check(Combo.STEPS[3].reach == 30 and Combo.STEPS[3].height == 13 and Combo.STEPS[3].lunge == 11, "combo: hitbox pesado 30x13, avance 11")
 check(Combo.STEPS[1].vfx == "light_up" and Combo.STEPS[2].vfx == "light_down" and Combo.STEPS[3].vfx == "heavy", "combo: vfx por paso")
 
 local cdt = 1 / 60
@@ -679,6 +682,25 @@ for i = 1, 30 do cheavy:update(cdt, false) end
 check(cheavy.step == 0 and cheavy.grace == 0, "combo: pesado sin buffer no deja gracia")
 check(cheavy:update(cdt, true) == 1, "combo: tras pesado el toque reinicia en paso 1")
 
+-- Giro: bloqueado en viento+activo, permitido en recuperacion y en reposo
+local cf = Combo.new()
+check(cf:allows_turn() == true and cf:locks_facing() == false, "giro: en reposo se puede girar")
+cf:update(cdt, true)
+check(cf:locks_facing() == true and cf:allows_turn() == false, "giro: viento bloquea el giro")
+for i = 1, 5 do cf:update(cdt, false) end
+check(approx(cf.elapsed, 5 / 60, 1e-6) and cf:is_active(), "giro: dentro de ventana activa")
+check(cf:locks_facing() == true and cf:allows_turn() == false, "giro: activo bloquea el giro")
+for i = 1, 4 do cf:update(cdt, false) end
+check(approx(cf.elapsed, 9 / 60, 1e-6) and not cf:is_active(), "giro: dentro de recuperacion")
+check(cf:locks_facing() == false and cf:allows_turn() == true, "giro: recuperacion permite girar")
+-- pesado: bloqueado hasta 0.26s (viento 0.14 + activo 0.12), recuperacion despues
+local cfh = Combo.new()
+cfh:start(3)
+for i = 1, 12 do cfh:update(cdt, false) end
+check(cfh:locks_facing() == true, "giro: pesado bloquea en viento")
+for i = 1, 12 do cfh:update(cdt, false) end
+check(cfh.elapsed > 0.26 and cfh:locks_facing() == false and cfh:allows_turn() == true, "giro: pesado permite girar en recuperacion")
+
 -- cancel/reset
 local cc = Combo.new()
 cc:update(cdt, true)
@@ -707,8 +729,10 @@ end
 check(cv_ok, "claw vfx: animaciones, offsets y rects dentro de la hoja")
 check(#CV.animations.light_up.frames == 2 and #CV.animations.light_down.frames == 2, "claw vfx: ligeros con 2 frames")
 check(#CV.animations.heavy.frames == 3, "claw vfx: pesado con 3 frames")
+check(CV.animations.light_up.frames[1][3] == 30 and CV.animations.light_up.frames[1][4] == 21, "claw vfx: ligero 30x21")
+check(CV.animations.heavy.frames[1][3] == 46 and CV.animations.heavy.frames[1][4] == 32, "claw vfx: pesado 46x32")
 check(CV.animations.light_up.frames[1][3] < CV.animations.heavy.frames[1][3], "claw vfx: pesado mas grande que ligero")
-check(CV.sheet_w == 324 and CV.sheet_h == 40, "claw vfx: hoja 324x40")
+check(CV.sheet_w == 264 and CV.sheet_h == 32, "claw vfx: hoja 264x32")
 
 -- ===== Hoja de sprites del hombre lobo =====
 local WF = require("src.werewolf_frames")

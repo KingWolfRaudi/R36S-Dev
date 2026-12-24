@@ -11,17 +11,17 @@ Combo.STEPS = {
   {
     id = "left", anim = "attack_left", vfx = "light_up",
     windup = 0.05, active = 0.08, recovery = 0.11, duration = 0.24,
-    damage_mult = 1, reach = 28, height = 12, y_offset = 4, lunge = 6, stagger = 0,
+    damage_mult = 1, reach = 24, height = 10, y_offset = 5, lunge = 5, stagger = 0,
   },
   {
     id = "right", anim = "attack_right", vfx = "light_down",
     windup = 0.05, active = 0.08, recovery = 0.11, duration = 0.24,
-    damage_mult = 1, reach = 28, height = 12, y_offset = 4, lunge = 6, stagger = 0,
+    damage_mult = 1, reach = 24, height = 10, y_offset = 5, lunge = 5, stagger = 0,
   },
   {
     id = "heavy", anim = "attack_heavy", vfx = "heavy",
     windup = 0.14, active = 0.12, recovery = 0.20, duration = 0.46,
-    damage_mult = 2, reach = 36, height = 16, y_offset = 2, lunge = 14, stagger = 0.30,
+    damage_mult = 2, reach = 30, height = 13, y_offset = 4, lunge = 11, stagger = 0.30,
   },
 }
 
@@ -62,6 +62,18 @@ function Combo:is_active()
   local s = self:current()
   if not s then return false end
   return self.elapsed >= s.windup and self.elapsed < s.windup + s.active
+end
+
+-- Durante viento + activo el lobo no puede girar (el golpe ya va en attack_dir).
+function Combo:locks_facing()
+  local s = self:current()
+  if not s then return false end
+  return self.elapsed < s.windup + s.active
+end
+
+-- Se puede girar en reposo, gracia y recuperacion (entre garrazos).
+function Combo:allows_turn()
+  return not self:locks_facing()
 end
 
 -- Actualiza el combo. want_attack = boton de ataque mantenido/pulsado este frame.

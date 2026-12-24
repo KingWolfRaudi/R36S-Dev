@@ -371,7 +371,7 @@ local function new_player()
     hp = stats.max_hp, max_hp = stats.max_hp, base_dmg = stats.dmg,
     invuln = 0.8, knock = 0, hurt_anim = 0,
     running = false, jumps_used = 0, air_roll_timer = 0,
-    attack_id = 0,
+    attack_id = 0, attack_dir = 1,
     dash_timer = 0, dash_cd = 0, dash_dir = 1,
     parry_timer = 0, parry_cd = 0, parry_flash = 0,
     ability_cd = 0, ward_cd = 0, ward_timer = 0, shield_charges = 0,
@@ -508,7 +508,8 @@ local function apply_attack_hits()
   local p = player
   local s = combo:current()
   if not s or not combo:is_active() then return end
-  local wx = (p.facing > 0) and (p.x + p.w - 2) or (p.x - s.reach + 2)
+  local dir = p.attack_dir or p.facing
+  local wx = (dir > 0) and (p.x + p.w - 2) or (p.x - s.reach + 2)
   local wy = p.y + s.y_offset
   local dmg = player_damage() * s.damage_mult
   local heavy = s.stagger > 0
@@ -809,11 +810,25 @@ local function update_play(dt)
     audio:play("open")
   end
 
+  -- Giro: permitido en reposo, gracia y recuperacion; bloqueado en viento+activo.
+  -- El bot ya fija p.facing hacia el enemigo en bot_intent; el jugador gira con
+  -- la direccion pulsada sin caminar mientras esta en recuperacion.
+  local prev_locked = combo:locks_facing()
+  if prev_locked then
+    p.facing = p.attack_dir or p.facing
+  elseif intent.move ~= 0 then
+    p.facing = intent.move
+  end
+
   -- Combo de garrazos (izquierda -> derecha -> pesado). Mantener X encadena.
   local started_step = combo:update(dt, intent.attack and p.dash_timer <= 0)
   if started_step then
     p.attack_id = p.attack_id + 1
+    p.attack_dir = p.facing
     audio:play(started_step == 3 and "slash_heavy" or "slash")
+  end
+  if combo:locks_facing() then
+    p.facing = p.attack_dir
   end
 
   -- Movimiento horizontal / salto / doble salto
@@ -831,7 +846,7 @@ local function update_play(dt)
     elseif attacking then
       -- durante el garrazo no se camina: solo el avance del golpe en su ventana activa
       if combo:is_active() then
-        p.vx = p.facing * (cstep.lunge / cstep.active)
+        p.vx = (p.attack_dir or p.facing) * (cstep.lunge / cstep.active)
       else
         p.vx = 0
       end
@@ -1647,10 +1662,11 @@ local function draw_player()
         local def = ClawVFX.animations[vname]
         local f = def.frames[vfi]
         local quad = claw_vfx.quads[vname][vfi]
-        local cx = p.x + p.w / 2 + p.facing * def.offset_x
+        local dir = p.attack_dir or p.facing
+        local cx = p.x + p.w / 2 + dir * def.offset_x
         local cy = p.y + p.h / 2 + def.offset_y
         love.graphics.setColor(1, 1, 1, 1)
-        love.graphics.draw(claw_vfx.image, quad, cx, cy, 0, p.facing, 1, f[3] / 2, f[4] / 2)
+        love.graphics.draw(claw_vfx.image, quad, cx, cy, 0, dir, 1, f[3] / 2, f[4] / 2)
       end
     end
   end

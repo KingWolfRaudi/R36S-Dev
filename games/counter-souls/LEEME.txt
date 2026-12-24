@@ -33,6 +33,8 @@ X/J/V garra (X repetida o mantenida = combo de 3 garrazos),
 Shift izq./B/K rodada, E/L parry, U/G aullido, I/H amuleto,
 Arriba/W interactuar, P/Enter pausa, Esc/Backspace atras, Ctrl+Q salir.
 Para correr: doble toque + mantener la misma direccion.
+En el combo puedes girar con la direccion durante la recuperacion de cada garrazo;
+el siguiente golpe sale hacia el nuevo lado.
 
 En la Forja: arriba/abajo elige, A compra, B cierra.
 Mas detalle en CONTROLES.md. Lore en LORE.md.

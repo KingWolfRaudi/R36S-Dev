@@ -24,7 +24,7 @@ El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos
 | Salir directo al escritorio | **Guide + Start** | Fn + Start | Ctrl + Q |
 
 Notas:
-- **Combo de garrazos** (X): 1.º mano izquierda (ligero), 2.º mano derecha (ligero opuesto), 3.º mano izquierda (**pesado**: ×2 daño, más alcance, aturde 0,3 s). Pulsa X en cada paso o mantenlo para encadenar; pulsar durante un ataque queda en buffer. Tras un ligero hay 0,30 s de gracia para seguir el combo; tras el pesado se reinicia. No se camina durante el garrazo: cada paso tiene su pequeño avance.
+- **Combo de garrazos** (X): 1.º mano izquierda (ligero), 2.º mano derecha (ligero opuesto), 3.º mano izquierda (**pesado**: ×2 daño, más alcance, aturde 0,3 s). Pulsa X en cada paso o mantenlo para encadenar; pulsar durante un ataque queda en buffer. Tras un ligero hay 0,30 s de gracia para seguir el combo; tras el pesado se reinicia. No se camina durante el garrazo: cada paso tiene su pequeño avance. **Giro entre garrazos**: durante la recuperación de cada golpe puedes girar hacia la dirección pulsada (sin caminar) y el siguiente garrazo sale hacia el nuevo lado; en viento+activo la postura queda fijada.
 - **Correr**: pulsa y suelta la dirección, y vuelve a pulsarla y mantenerla en menos de 0,28 s. Al soltar o cambiar de dirección se vuelve a caminar. El botín/golpe cancela la carrera.
 - **Rodada** (B): el lobo se hace bolita, gira y se levanta (0,32 s, invulnerable mientras rueda).
 - **Doble salto**: pulsa A otra vez en el aire; el lobo se convierte en bolita girando y da un segundo impulso. Al tocar suelo se recupera.
