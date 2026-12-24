@@ -1,0 +1,58 @@
+# Counter Souls — Controles (PC / Windows y R36S)
+
+![Mapeo de mando Xbox](../../art/ui/controls_xbox.png)
+
+Diagrama: [`art/ui/controls_xbox.png`](../../art/ui/controls_xbox.png) (generado con `tools/art/controls_diagram.py`).
+
+## Mando (Xbox / SDL GameController)
+
+El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos Xbox/XInput, Xbox 360, DualShock/DualSense, Switch Pro y genéricos con mapeo SDL. En R36S el mando aparece como `r36s_Gamepad`.
+
+| Acción | Botón (Xbox / SDL) | R36S (logical) | Alternativa teclado |
+|---|---|---|---|
+| Mover | Stick izquierdo / cruceta izquierda | Stick / cruceta | Flechas o A / D |
+| Saltar / confirmar | **A** | A (derecha, `a`) | Z / Espacio / C |
+| Garra (ataque) | **X** | X (arriba, `x`) | X / J / V |
+| Rodada (i-frames) / cerrar | **B** | B (abajo, `b`) | Shift izq. / B / K |
+| Parry | **Y** | Y (izquierda, `y`) | E / L |
+| Aullido Lejano (distancia) | **RB** o **R2** | RB / R2 | U / G |
+| Amuleto de Sal (barrera) | **LB** o **L2** | LB / L2 | I / H |
+| Interactuar con la Forja | Cruceta arriba | Cruceta arriba | Arriba / W |
+| Pausa | **Start** | Start | P / Enter |
+| Atrás / salir desde pausa | **Back / Select** | Select | Esc / Backspace |
+| Salir directo al escritorio | **Guide + Start** | Fn + Start | Ctrl + Q |
+
+Notas:
+- Los gatillos **L2/R2** se leen como ejes SDL (umbral > 0,5), no como botones; por eso comparten acción con LB/RB.
+- **Interactuar** es solo cruceta arriba (teclado: Arriba / W). El stick hacia arriba no abre la forja.
+
+## Menús
+
+| Pantalla | Acciones |
+|---|---|
+| **Forja de Alma** | Cruceta/stick arriba-abajo: elegir. **A**: comprar la mejora/objeto seleccionado. **B** (o Start / Select): cerrar. |
+| **Pausa** | **A** o **Start**: continuar. **Select / Back**: salir al escritorio. |
+| **Reinvocación (muerte)** | **A** o **Start**: nueva invocación. **Select / Back**: salir. |
+| **Puerta del Averno (victoria)** | **A**: nueva invocación. **Start / Select**: salir. |
+
+## Cómo comprobar que el mando se detecta
+
+Lanza el juego con `--probe --probe-secs 5` (o `--autoplay`). El archivo `probe.txt` se escribe en:
+- ejecutable Windows fusionado (`Counter Souls.exe`): `%APPDATA%\countersouls\`
+- `love gamedata` o `.love` suelto: `%APPDATA%\LOVE\countersouls\`
+
+Incluye:
+
+```
+joystick_count=1
+input_mode=gamepad
+joystick=Xbox 360 Controller is_gamepad=true
+```
+
+- `input_mode=gamepad`: mando reconocido por SDL GameController; usa la tabla de arriba.
+- `input_mode=raw`: mando no reconocido como GameController; se usa el fallback crudo (A=saltar, B=rodada, X=garra, Y=parry, LB=amuleto, RB=aullido, Back=atrás, Start=pausa, cruceta arriba=interactuar).
+- `input_mode=keyboard`: no hay mando conectado; se juega con teclado.
+
+## Resumen de una línea
+
+**Mover** stick/cruceta · **A** saltar/confirmar · **X** garra · **B** rodada/cerrar · **Y** parry · **RB/R2** aullido · **LB/L2** amuleto · **Cruceta arriba** forja · **Start** pausa · **Select** atrás/salir · **Fn+Start** salir.

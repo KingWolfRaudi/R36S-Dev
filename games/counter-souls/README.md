@@ -19,21 +19,44 @@ Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado entero y c
 - **Contrato S1**: vsync + cap explícito 60 fps, mando SDL `GameController` + teclado, Fn+Start sale, SFX sintetizados (placeholder), arte de escenario/enemigos aún geométrico.
 - Tests puros: `tests/run.lua` (Lua 5.1+/5.4, sin LÖVE), 4706 comprobaciones.
 
+## Ejecutable Windows (para probar)
+
+```powershell
+python tools/build_windows.py
+```
+
+Genera en `dist/`:
+- `dist/counter-souls-win64/Counter Souls.exe` — `love.exe` fusionado con el juego (no requiere instalar LÖVE); lleva al lado las DLL del runtime, `LEEME.txt`, `CONTROLES.md`, `CONTROLES-mando.png` y `LORE.md`.
+- `dist/counter-souls-win64.zip` — carpeta comprimida para copiar a otro PC.
+- `dist/counter-souls.love` — archivo `.love` suelto (para `love` o `lovec`).
+
+Doble clic en `Counter Souls.exe` para jugar. **Guardado y probe**: `%APPDATA%\countersouls\` (con `love gamedata` o `.love` suelto es `%APPDATA%\LOVE\countersouls\`). `dist/` está ignorado por git; se regenera con el script.
+
+Prueba automática del ejecutable:
+
+```powershell
+& "dist\counter-souls-win64\Counter Souls.exe" --probe --probe-secs 15 --autoplay --seed 7
+```
+
 ## Controles
 
-| Acción | Teclado | Mando (SDL) | R36S |
-|---|---|---|---|
-| Mover | Flechas / A-D | Stick izq. / cruceta | Stick / cruceta |
-| Saltar / confirmar | Z / Espacio / C | A | A |
-| Garra (ataque) | X / J / V | X | X |
-| Rodada / cerrar | Shift izq. / B / K | B | B |
-| Parry | E / L | Y | Y |
-| Aullido (distancia) | U / G | RB / R2 | RB / R2 |
-| Amuleto (barrera) | I / H | LB / L2 | LB / L2 |
-| Interactuar (forja) | Arriba / W | Cruceta arriba | Cruceta arriba |
-| Pausa | P / Enter | Start | Start |
-| Atrás / salir | Esc / Backspace | Select | Select |
-| Salir directo | Ctrl+Q | Fn+Start (Guide+Start) | Fn+Start |
+Resumen; tabla completa, diagrama y notas de detección del mando en [`CONTROLES.md`](CONTROLES.md) ([diagrama](../../art/ui/controls_xbox.png)):
+
+| Acción | Mando (Xbox / SDL) | Teclado |
+|---|---|---|
+| Mover | Stick izq. / cruceta | Flechas / WASD |
+| Saltar / confirmar | A | Z / Espacio / C |
+| Garra | X | X / J / V |
+| Rodada / cerrar | B | Shift izq. / B / K |
+| Parry | Y | E / L |
+| Aullido (distancia) | RB / R2 | U / G |
+| Amuleto (barrera) | LB / L2 | I / H |
+| Interactuar (forja) | Cruceta arriba | Arriba / W |
+| Pausa | Start | P / Enter |
+| Atrás / salir | Back / Select | Esc / Backspace |
+| Salir directo | Guide+Start (Fn+Start en R36S) | Ctrl+Q |
+
+En R36S el mando aparece como `r36s_Gamepad`. El `probe.txt` indica `input_mode=gamepad` (SDL GameController), `raw` (fallback) o `keyboard`.
 
 ## Estructura
 
@@ -64,6 +87,9 @@ Arte y pipeline fuera del juego:
 
 ```
 art/concept/werewolf_concept.jpg   concept original del protagonista
+art/ui/controls_xbox.png           diagrama de mapeo de mando (generado por tools/art/controls_diagram.py)
+tools/build_windows.py             empaqueta dist/ (exe fusionado + DLL + docs + zip)
+games/counter-souls/LEEME.txt      readme corto que acompana al ejecutable Windows
 art/werewolf/werewolf.aseprite     proyecto LibreSprite/Aseprite (33 frames; abrir en LibreSprite)
 art/werewolf/werewolf_sheet.png    hoja final 384x160 (fuente de assets/werewolf.png)
 art/werewolf/werewolf_frames.gif   GIF 1x transparente de los 34 frames (import/export)
@@ -121,7 +147,7 @@ python scripts/validate_templates.py           # desde la raiz del repo
 
 Flags: `--probe`, `--probe-secs N` (2–300, def. 5), `--autoplay`, `--seed N`.
 Variables equivalentes: `R36S_PROBE=1`, `R36S_PROBE_SECS`, `R36S_AUTOPLAY=1`.
-El probe escribe `probe.txt` y `probe.png` en el directorio de guardado (`%APPDATA%/LOVE/countersouls` en Windows; `conf/` en el puerto) y sale con 0.
+El probe escribe `probe.txt` y `probe.png` en el directorio de guardado (`%APPDATA%/LOVE/countersouls` con `love gamedata`/`.love`; `%APPDATA%/countersouls` con el `.exe` fusionado; `conf/` en el puerto) y sale con 0.
 
 `--autoplay` es un bot: elige la rama del espectro (puerta de suelo), hace parry reactivo a windups y orbes, compra en las forjas, saquea cofres, cruza la Salida y reinvoca si muere. Sirve de prueba de humo y de soak.
 

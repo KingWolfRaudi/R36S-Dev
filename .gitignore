@@ -10,3 +10,5 @@ templates/godot3-game/r36sgodot3template/gamedata/game.pck
 templates/native-rust/r36snativetemplate/gamedata/r36s-native-template
 templates/love-game/r36slovetemplate/conf/
 games/*/vaniaslice/conf/
+# Distribucion Windows generada por tools/build_windows.py
+dist/

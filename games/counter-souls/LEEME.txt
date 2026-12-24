@@ -1,0 +1,42 @@
+Counter Souls (Windows) — LEEME
+================================
+
+Roguelike de accion 2D (Dead Cells-like). Bioma 1: Nueva Tarsia.
+
+COMO JUGAR
+----------
+1. Descomprime la carpeta (o usa la carpeta tal cual).
+2. Ejecuta "Counter Souls.exe".
+3. El guardado y los archivos de probe se escriben en:
+   %APPDATA%\countersouls\
+
+No hace falta instalar LOVE: el .exe ya lo lleva fusionado. No borres las DLL
+que acompanan al ejecutable.
+
+CONTROLES DE MANDO (Xbox / SDL GameController)
+----------------------------------------------
+Mover                Stick izquierdo / cruceta izquierda
+Saltar / confirmar   A
+Garra (atacar)       X
+Rodada / cerrar      B
+Parry                Y
+Aullido (distancia)  RB o R2
+Amuleto (barrera)    LB o L2
+Interactuar (forja)  Cruceta arriba
+Pausa                Start
+Atras / salir        Back / Select
+Salir directo        Guide + Start (Fn+Start en R36S)
+
+Teclado: flechas/WASD mover, Z/Espacio/C saltar, X/J/V garra,
+Shift izq./B/K rodada, E/L parry, U/G aullido, I/H amuleto,
+Arriba/W interactuar, P/Enter pausa, Esc/Backspace atras, Ctrl+Q salir.
+
+En la Forja: arriba/abajo elige, A compra, B cierra.
+Mas detalle en CONTROLES.md. Lore en LORE.md.
+
+PRUEBAS AUTOMATICAS
+-------------------
+  "Counter Souls.exe" --probe --probe-secs 15 --autoplay --seed 7
+
+Escribe probe.txt y probe.png en %APPDATA%\countersouls\ y sale con 0.
+El diagrama de mando esta en CONTROLES-mando.png (y el detalle en CONTROLES.md).
