@@ -42,8 +42,8 @@ jobs:
       - name: Lua pure-logic tests (Vania Slice game)
         working-directory: games/castlevania-slice
         run: lua5.4 tests/run.lua
-      - name: Lua pure-logic tests (Nueva Tarsia game)
-        working-directory: games/nueva-tarsia
+      - name: Lua pure-logic tests (Counter Souls game)
+        working-directory: games/counter-souls
         run: lua5.4 tests/run.lua
 
   native-rust:
