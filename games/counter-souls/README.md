@@ -2,7 +2,7 @@
 
 Roguelike de acción **Dead Cells-like** para R36S (objetivo primario; también PC). Fantasía oscura / terror: un hombre lobo invocado por los aldeanos de **Nueva Tarsia** como último recurso contra las criaturas del averno. No es de este mundo: al morir, una cláusula del contrato lo reinvoca.
 
-Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado entero y centrado en cualquier ventana. Ficha de stack y presupuesto: [`STACK.md`](STACK.md). Decisión de stack: [`docs/guides/roguelike-s1-handoff.md`](../../docs/guides/roguelike-s1-handoff.md).
+Lienzo interno **320×240** (4:3, pixel-perfect ×2 en R36S) escalado entero y centrado en cualquier ventana. Ficha de stack y presupuesto: [`STACK.md`](STACK.md). Lore canónico: [`LORE.md`](LORE.md). Decisión de stack: [`docs/guides/roguelike-s1-handoff.md`](../../docs/guides/roguelike-s1-handoff.md).
 
 ## Estado (MVP / vertical slice)
 
