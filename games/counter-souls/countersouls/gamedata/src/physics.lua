@@ -56,7 +56,8 @@ function Physics.move(body, dt, ts, query)
     local top = ty * ts
     for tx = x0, x1 do
       local c = query(tx, ty)
-      local one_way = c == "=" and (body.y + body.h) <= top + 0.001
+      local supports = (c == "=") or (c == "h" and not body.climbing)
+      local one_way = supports and (body.y + body.h) <= top + 0.001
       if c == "#" or one_way then
         ny = top - body.h
         body.vy = 0

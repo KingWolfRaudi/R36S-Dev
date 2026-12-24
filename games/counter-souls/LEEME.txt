@@ -16,6 +16,7 @@ que acompanan al ejecutable.
 CONTROLES DE MANDO (Xbox / SDL GameController)
 ----------------------------------------------
 Mover                Stick izquierdo / cruceta izquierda
+Escalera             Arriba/Abajo en el hueco (A salta y suelta)
 Correr               Doble toque + mantener la direccion
 Saltar / confirmar   A  (en el aire: A otra vez = doble salto en bolita)
 Garra (combo 3)      X  (izq -> der -> pesado; mantener encadena)
@@ -36,12 +37,14 @@ Para correr: doble toque + mantener la misma direccion.
 En el combo puedes girar con la direccion durante la recuperacion de cada garrazo;
 el siguiente golpe sale hacia el nuevo lado.
 
-En la Forja: arriba/abajo elige, A compra, B cierra.
+El mapa es continuo: puedes volver atras por salas ya limpiadas; las puertas
+se cierran con reja mientras quedan enemigos y las escaleras/trampillas conectan
+las salas en vertical. En la Forja: arriba/abajo elige, A compra, B cierra.
 Mas detalle en CONTROLES.md. Lore en LORE.md.
 
 PRUEBAS AUTOMATICAS
 -------------------
-  "Counter Souls.exe" --probe --probe-secs 15 --autoplay --seed 7
+  "Counter Souls.exe" --probe --probe-secs 150 --autoplay --seed 7
 
 Escribe probe.txt y probe.png en %APPDATA%\countersouls\ y sale con 0.
 El diagrama de mando esta en CONTROLES-mando.png (y el detalle en CONTROLES.md).

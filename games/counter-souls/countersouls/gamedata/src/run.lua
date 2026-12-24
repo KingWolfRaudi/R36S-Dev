@@ -29,7 +29,7 @@ function Run.new(seed)
   for _, id in ipairs(Graph.order) do
     local entry = level.nodes[id]
     local piece = Pieces.get(entry.piece)
-    run.rooms[id] = Populate.room(id, Graph.nodes[id], piece, level.seed)
+    run.rooms[id] = Populate.room(id, Graph.nodes[id], piece, level.seed, entry.x, entry.y)
   end
   return run
 end

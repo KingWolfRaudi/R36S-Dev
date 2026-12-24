@@ -13,6 +13,9 @@ local Enemies = require("src.enemies")
 local Physics = require("src.physics")
 local Scale = require("src.scale")
 local Util = require("src.util")
+local Camera = require("src.camera")
+local Climb = require("src.climb")
+local Nav = require("src.nav")
 
 local passed, failed = 0, 0
 local function check(condition, name)
@@ -101,15 +104,20 @@ local spike_query = function(tx, ty) if ty == 1 then return "^" end return "." e
 check(Physics.touches_tile(spike, 16, spike_query, "^"), "detecta pinchos")
 
 -- ===== Pieces =====
-local valid_chars = { ["#"] = true, ["="] = true, ["^"] = true, ["."] = true }
+local valid_chars = { ["#"] = true, ["="] = true, ["^"] = true, ["."] = true, ["H"] = true, ["h"] = true }
 local ids = {}
-local count_kind_sig = {}
+local kind_count = {}
+local vertical_ports, horizontal_ports = 0, 0
 for _, p in ipairs(Pieces.list) do
   local tag = p.id
   check(not ids[p.id], "pieza id unico: " .. tag)
   ids[p.id] = true
-  check(p.w == 20 and p.h == 15, tag .. ": 20x15")
-  check(#p.rows == p.h, tag .. ": 15 filas")
+  kind_count[p.kind] = (kind_count[p.kind] or 0) + 1
+  local errs = Pieces.validate(p)
+  check(#errs == 0, tag .. ": valida (" .. tostring(errs[1]) .. ")")
+  check(p.w >= 36 and p.w <= 56, tag .. ": ancho grande 36..56")
+  check(p.h >= 20 and p.h <= 26, tag .. ": alto 20..26")
+  check(#p.rows == p.h, tag .. ": filas = alto")
   local rows_ok = true
   for y = 1, #p.rows do
     if #p.rows[y] ~= p.w then rows_ok = false end
@@ -117,173 +125,272 @@ for _, p in ipairs(Pieces.list) do
       if not valid_chars[p.rows[y]:sub(x, x)] then rows_ok = false end
     end
   end
-  check(rows_ok, tag .. ": filas de 20 con caracteres validos")
-  -- Techo y suelo
-  check(p.rows[1] == string.rep("#", p.w), tag .. ": techo solido")
-  check(p.rows[14] == string.rep("#", p.w) and p.rows[15] == string.rep("#", p.w), tag .. ": suelo solido")
-  -- Puertas: hueco de 2 tiles de ancho en el muro y fila de suelo bajo la puerta
-  local w_doors, e_doors = 0, 0
-  for _, door in ipairs(p.doors) do
-    check((door.side == "W" or door.side == "E") and door.at >= 7 and door.at <= 11, tag .. ": puerta valida")
-    if door.side == "W" then w_doors = w_doors + 1 else e_doors = e_doors + 1 end
-    local c1 = (door.side == "W") and 1 or p.w - 1
-    local c2 = c1 + 1
-    for row = door.at + 1, door.at + 2 do
-      check(p.rows[row]:sub(c1, c2) == "..", tag .. ": hueco de puerta abierto (2 tiles)")
-    end
-    local floor_col = (door.side == "W") and 1 or p.w
-    if door.at == 7 then
-      check(p.rows[door.at + 3]:sub(c1, c2) == "==", tag .. ": plataforma bajo puerta alta")
-      check(p.rows[10]:sub(p.w - 1, p.w) == "==", tag .. ": plataforma alcanza el muro")
-    else
-      check(p.rows[door.at + 3]:sub(floor_col, floor_col) == "#", tag .. ": suelo bajo puerta")
-    end
-  end
-  check(w_doors <= 1 and e_doors <= 2, tag .. ": maximo de puertas por lado")
-  -- Muros exteriores cerrados fuera de las puertas; el segundo tile del hueco debe estar abierto.
-  local wall_ok = true
-  for y = 1, p.h do
-    local left_open, right_open, right_ledge = false, false, false
-    for _, door in ipairs(p.doors) do
-      if y == door.at + 1 or y == door.at + 2 then
-        if door.side == "W" then left_open = true else right_open = true end
-      elseif door.side == "E" and door.at == 7 and y == door.at + 3 then
-        right_ledge = true
+  check(rows_ok, tag .. ": filas de ancho w con caracteres validos")
+  check(#p.ports >= 1, tag .. ": al menos 1 puerto")
+  local port_ok = true
+  for _, pd in ipairs(p.ports) do
+    if pd.side == "E" or pd.side == "W" then
+      horizontal_ports = horizontal_ports + 1
+      if pd.at ~= p.h - 4 then port_ok = false end
+      local col = (pd.side == "E") and p.w or 1
+      if p.rows[pd.at + 1]:sub(col, col) ~= "." or p.rows[pd.at + 2]:sub(col, col) ~= "." then port_ok = false end
+      if p.rows[pd.at + 3]:sub(col, col) ~= "#" then port_ok = false end
+    elseif pd.side == "N" or pd.side == "S" then
+      vertical_ports = vertical_ports + 1
+      if pd.at < 2 or pd.at > p.w - 4 then port_ok = false end
+      if pd.side == "N" then
+        for r = 1, p.h - 2 do
+          if p.rows[r]:sub(pd.at + 1, pd.at + 2) ~= "HH" then port_ok = false end
+        end
+      else
+        if p.rows[p.h - 1]:sub(pd.at + 1, pd.at + 2) ~= "hh"
+          or p.rows[p.h]:sub(pd.at + 1, pd.at + 2) ~= "hh" then
+          port_ok = false
+        end
       end
-    end
-    local lc = p.rows[y]:sub(1, 1)
-    local l2 = p.rows[y]:sub(2, 2)
-    local rc = p.rows[y]:sub(p.w, p.w)
-    local r2 = p.rows[y]:sub(p.w - 1, p.w - 1)
-    if (not left_open and lc ~= "#") or (left_open and (lc ~= "." or l2 ~= ".")) then wall_ok = false end
-    if right_ledge then
-      if rc ~= "=" then wall_ok = false end
-    elseif (not right_open and rc ~= "#") or (right_open and (rc ~= "." or r2 ~= ".")) then
-      wall_ok = false
+    else
+      port_ok = false
     end
   end
-  check(wall_ok, tag .. ": muros coherentes con puertas")
-  -- Anclas
-  local function anchor_ok(col)
-    if type(col) ~= "number" or col < 1 or col > p.w then return false end
-    local x = col + 1 -- columna en fila (1-based)
-    return p.rows[14]:sub(x, x) == "#" and p.rows[13]:sub(x, x) ~= "#" and p.rows[15]:sub(x, x) == "#"
+  check(port_ok, tag .. ": puertos con hueco/escalera reales")
+  local function anchor_ok(a)
+    if type(a) ~= "table" or type(a.col) ~= "number" or type(a.floor) ~= "number" then return false end
+    local x = a.col + 1
+    local r = a.floor + 1
+    if x < 2 or x > p.w - 1 or r < 2 or r > p.h - 1 then return false end
+    return p.rows[r]:sub(x, x) == "#" and p.rows[r - 1]:sub(x, x) == "."
   end
   local a = p.anchors or {}
-  for _, col in ipairs(a.enemy or {}) do
-    check(anchor_ok(col), tag .. ": ancla enemigo valida col " .. tostring(col))
+  for _, e in ipairs(a.enemy or {}) do
+    check(anchor_ok(e), tag .. ": ancla enemigo valida")
   end
+  if a.spawn then check(anchor_ok(a.spawn), tag .. ": ancla spawn valida") end
   if a.altar then check(anchor_ok(a.altar), tag .. ": ancla altar valida") end
   if a.chest then check(anchor_ok(a.chest), tag .. ": ancla cofre valida") end
   if a.goal then check(anchor_ok(a.goal), tag .. ": ancla meta valida") end
+  if p.kind == "combat" then check(#(a.enemy or {}) >= 6, tag .. ": >=6 anclas de enemigo") end
   if p.kind == "forge_start" or p.kind == "forge_mid" then check(a.altar ~= nil, tag .. ": forja con altar") end
-  if p.kind == "treasure" then check(a.chest ~= nil, tag .. ": tesoro con cofre") end
+  if p.kind == "forge_start" then check(a.spawn ~= nil, tag .. ": forja inicial con spawn") end
+  if p.kind == "special" then check(a.chest ~= nil, tag .. ": especial con cofre") end
   if p.kind == "exit" then check(a.goal ~= nil, tag .. ": salida con meta") end
-  if p.kind == "combat" then check(#(a.enemy or {}) >= 4, tag .. ": >=4 anclas de enemigo") end
-  for _, col in ipairs(p.torches or {}) do
-    check(col >= 1 and col <= p.w - 2, tag .. ": antorcha en rango")
+  for _, t in ipairs(a.torch or {}) do
+    check(t.col >= 1 and t.col <= p.w - 2 and t.row >= 1 and t.row <= p.h - 4, tag .. ": antorcha en rango")
   end
-  local key = p.kind .. ":" .. w_doors .. ":" .. e_doors
-  count_kind_sig[key] = (count_kind_sig[key] or 0) + 1
+  local m = Pieces.mirror(p)
+  check(m ~= nil and m.id == p.id .. "|M" and m.base_id == p.id and m.mirrored == true, tag .. ": espejo disponible")
+  if m then
+    check(#Pieces.validate(m) == 0, tag .. ": espejo valido")
+    check(m.w == p.w and m.h == p.h, tag .. ": espejo mantiene medidas")
+    check(Pieces.get(m.id) == m, tag .. ": espejo registrado")
+    local rows_rev = true
+    for y = 1, p.h do
+      if m.rows[y] ~= p.rows[y]:reverse() then rows_rev = false end
+    end
+    check(rows_rev, tag .. ": espejo invierte filas")
+    local ports_ok = #m.ports == #p.ports
+    for i, pd in ipairs(p.ports) do
+      local md = m.ports[i]
+      if pd.side == "E" then ports_ok = ports_ok and md.side == "W" and md.at == pd.at
+      elseif pd.side == "W" then ports_ok = ports_ok and md.side == "E" and md.at == pd.at
+      else ports_ok = ports_ok and md.side == pd.side and md.at == p.w - 2 - pd.at end
+    end
+    check(ports_ok, tag .. ": espejo invierte puertos")
+    check(Pieces.mirror(m) == nil, tag .. ": espejo de espejo no")
+  end
 end
-check(#Pieces.list >= 16, "biblioteca >= 16 piezas")
-check((count_kind_sig["forge_start:0:1"] or 0) >= 2, "2+ piezas forja inicial")
-check((count_kind_sig["combat:1:1"] or 0) >= 3, "3+ piezas combate W+E")
-check((count_kind_sig["combat:1:2"] or 0) >= 3, "3+ piezas combate W+2E")
-check((count_kind_sig["elite:1:1"] or 0) >= 2, "2+ piezas elite")
-check((count_kind_sig["treasure:1:0"] or 0) >= 2, "2+ piezas tesoro")
-check((count_kind_sig["forge_mid:1:1"] or 0) >= 2, "2+ piezas forja media")
-check((count_kind_sig["exit:1:0"] or 0) >= 2, "2+ piezas salida")
+check(#Pieces.list >= 18, "biblioteca >= 18 piezas")
+check((kind_count.forge_start or 0) >= 2, "2+ piezas forja inicial")
+check((kind_count.combat or 0) >= 8, "8+ piezas combate")
+check((kind_count.elite or 0) >= 2, "2+ piezas elite")
+check((kind_count.special or 0) >= 2, "2+ piezas especial")
+check((kind_count.forge_mid or 0) >= 2, "2+ piezas forja media")
+check((kind_count.exit or 0) >= 2, "2+ piezas salida")
+check(vertical_ports >= 10 and horizontal_ports >= 10, "puertos en ambos ejes")
 
 -- ===== Graph =====
 check(#Graph.validate() == 0, "grafo valido")
 check(#Graph.order == 9, "grafo 9 nodos")
 local r_start = Graph.requirements(Graph.START)
-check(r_start.w == 0 and r_start.e == 1 and r_start.incoming == 0, "requisitos forja inicial")
-local r_a = Graph.requirements("combate_a")
-check(r_a.w == 1 and r_a.e == 2 and r_a.incoming == 1, "requisitos combate_a")
-check(Graph.requirements("tesoro").w == 1 and Graph.requirements("tesoro").e == 0, "requisitos tesoro")
-check(Graph.requirements("salida").e == 0, "requisitos salida")
-check(Graph.nodes.tesoro.dead_end == true, "tesoro dead_end")
-check(Graph.nodes.salida.final == true, "salida final")
-check(#Graph.parents("forja_media") == 2, "forja media con 2 padres")
-local edges = Graph.edges()
-check(#edges == 9, "9 aristas")
+check(r_start.parent == nil and r_start.children == 1, "raiz con 1 hijo")
+check(Graph.requirements("combate_a").parent == "forja_inicial"
+  and Graph.requirements("combate_a").children == 2, "combate_a bifurca")
+check(Graph.requirements("especial").parent == "combate_a"
+  and Graph.nodes.especial.dead_end == true and Graph.nodes.especial.kind == "special", "especial rama con cofre")
+check(Graph.requirements("combate_b").parent == "combate_a"
+  and Graph.requirements("combate_b").children == 2, "combate_b bifurca")
+check(Graph.requirements("elite").parent == "combate_b" and #Graph.nodes.elite.out == 0
+  and Graph.nodes.elite.kind == "elite", "elite rama")
+check(Graph.requirements("combate_c").parent == "combate_b"
+  and Graph.requirements("combate_c").children == 1, "combate_c en tronco")
+check(Graph.requirements("forja_media").parent == "combate_c", "forja media tras combate_c")
+check(Graph.requirements("combate_d").parent == "forja_media"
+  and Graph.requirements("combate_d").children == 1, "combate_d tras forja")
+check(Graph.requirements("salida").parent == "combate_d" and Graph.nodes.salida.final == true, "salida final")
+check(#Graph.parents("forja_media") == 1 and Graph.parents("forja_media")[1] == "combate_c", "forja media con 1 padre")
+check(#Graph.edges() == 8, "8 aristas de arbol")
 for _, id in ipairs(Graph.order) do
   check(#Assembler.candidates(id) >= 2, "2+ candidatas para " .. id)
 end
+check(#Assembler.candidates("combate_a") >= 8, "8+ candidatas para combate")
 
--- ===== Assembler =====
+-- ===== Assembler 2D =====
 local function level_signature(level)
   local parts = {}
-  for _, id in ipairs(Graph.order) do parts[#parts + 1] = level.nodes[id].piece end
-  return table.concat(parts, ",")
+  for _, id in ipairs(Graph.order) do
+    local e = level.nodes[id]
+    parts[#parts + 1] = e.piece .. "@" .. e.x .. "," .. e.y
+  end
+  for _, c in ipairs(level.connections) do
+    parts[#parts + 1] = c.a .. ">" .. c.b .. ":" .. c.axis .. (c.tree and "T" or "X")
+  end
+  return table.concat(parts, "|")
 end
 local seen_sigs = {}
 local sig_count = 0
+local size_seen = {}
+local size_count = 0
+local start_seen = {}
+local start_count = 0
+local vert_tree, horiz_tree, extras_total, extra_seeds = 0, 0, 0, 0
+local max_w, max_h, stacked_h = 0, 0, 0
 for seed = 1, 200 do
-  local level = Assembler.assemble(seed)
-  check(level ~= nil, "ensambla seed " .. seed)
+  local level, err = Assembler.assemble(seed)
+  check(level ~= nil, "ensambla seed " .. seed .. " " .. tostring(err))
   if level then
+    check(#Assembler.validate(level) == 0, "nivel valido seed " .. seed)
     local sig = level_signature(level)
     if not seen_sigs[sig] then seen_sigs[sig] = true; sig_count = sig_count + 1 end
     if seed <= 10 then
       local again = Assembler.assemble(seed)
       check(again and level_signature(again) == sig and again.seed == level.seed, "determinismo seed " .. seed)
     end
-    local used, unique = {}, true
+    local size_key = level.w .. "x" .. level.h
+    if not size_seen[size_key] then size_seen[size_key] = true; size_count = size_count + 1 end
+    local sk = level.nodes[Graph.START].x .. "," .. level.nodes[Graph.START].y
+    if not start_seen[sk] then start_seen[sk] = true; start_count = start_count + 1 end
+    if level.h > 30 then stacked_h = stacked_h + 1 end
+    if level.w > max_w then max_w = level.w end
+    if level.h > max_h then max_h = level.h end
     local shape_ok = true
+    local rooms_list = {}
     for _, id in ipairs(Graph.order) do
       local entry = level.nodes[id]
       local node = Graph.nodes[id]
       local piece = entry and Pieces.get(entry.piece)
-      if not piece or piece.kind ~= node.kind or not Assembler.fits(piece, Graph.requirements(id)) then
-        shape_ok = false
-      else
-        if used[piece.id] then unique = false end
-        used[piece.id] = true
-        local e_count, w_count = 0, 0
-        for _, d in ipairs(piece.doors) do
-          if d.side == "E" then e_count = e_count + 1 else w_count = w_count + 1 end
+      if not piece or piece.kind ~= node.kind then shape_ok = false end
+      if entry then
+        if entry.x < 0 or entry.y < 0 or entry.x + entry.w > level.w or entry.y + entry.h > level.h then
+          shape_ok = false
         end
-        local req = Graph.requirements(id)
-        if e_count ~= req.e or w_count ~= req.w or #entry.edges ~= #node.out then shape_ok = false end
-        for i, edge in ipairs(entry.edges) do
-          if edge.target ~= node.out[i] or edge.door ~= i - 1 then shape_ok = false end
+        rooms_list[#rooms_list + 1] = entry
+      end
+    end
+    check(shape_ok, "nodos y piezas correctos seed " .. seed)
+    local overlap = false
+    for i = 1, #rooms_list do
+      for j = i + 1, #rooms_list do
+        local A, B = rooms_list[i], rooms_list[j]
+        if A.x < B.x + B.w and B.x < A.x + A.w and A.y < B.y + B.h and B.y < A.y + A.h then
+          overlap = true
         end
       end
     end
-    check(shape_ok, "firma y aristas correctas seed " .. seed)
-    check(unique, "piezas sin repetir seed " .. seed)
+    check(not overlap, "salas sin solape seed " .. seed)
+    local tree_n = 0
+    local align_ok = true
+    for _, c in ipairs(level.connections) do
+      if c.tree then
+        tree_n = tree_n + 1
+        if c.axis == "v" then vert_tree = vert_tree + 1 else horiz_tree = horiz_tree + 1 end
+      end
+      local A, B = level.nodes[c.a], level.nodes[c.b]
+      if not A or not B then align_ok = false
+      elseif c.axis == "h" then
+        if A.x + A.w ~= B.x or c.side_a ~= "E" or c.side_b ~= "W" then align_ok = false end
+        if A.y + A.h - 2 ~= B.y + B.h - 2 then align_ok = false end -- suelos alineados
+        if level.grid.rows[c.y0 + 1]:sub(c.x0 + 1, c.x0 + 2) ~= ".."
+          or level.grid.rows[c.y0 + 2]:sub(c.x0 + 1, c.x0 + 2) ~= ".." then
+          align_ok = false
+        end
+      elseif c.axis == "v" then
+        if A.y + A.h ~= B.y or c.side_a ~= "S" or c.side_b ~= "N" then align_ok = false end
+        local x = c.x0
+        if level.grid.rows[c.y0 + 1]:sub(x + 1, x + 2) ~= "hh" then align_ok = false end
+        if level.grid.rows[c.y0 + 2]:sub(x + 1, x + 2) ~= "HH" then align_ok = false end
+      else
+        align_ok = false
+      end
+    end
+    check(tree_n == 8, "8 conexiones de arbol seed " .. seed)
+    check(align_ok, "conexiones opuestas y alineadas seed " .. seed)
+    if #level.extra_edges > 0 then
+      extra_seeds = extra_seeds + 1
+      extras_total = extras_total + #level.extra_edges
+    end
+    local seal_ok = true
+    for _, id in ipairs(Graph.order) do
+      local entry = level.nodes[id]
+      local piece = Pieces.get(entry.piece)
+      for i, pd in ipairs(piece.ports) do
+        if not entry.used[i] then
+          if pd.side == "E" or pd.side == "W" then
+            local col = (pd.side == "E") and (entry.x + entry.w - 1) or entry.x
+            local row1 = level.grid.rows[entry.y + pd.at + 1]
+            local row2 = level.grid.rows[entry.y + pd.at + 2]
+            if row1:sub(col + 1, col + 1) ~= "#" or row2:sub(col + 1, col + 1) ~= "#" then seal_ok = false end
+          elseif pd.side == "N" then
+            local col = entry.x + pd.at
+            if level.grid.rows[entry.y + 1]:sub(col + 1, col + 2) ~= "##" then seal_ok = false end
+            if level.grid.rows[entry.y + 2]:sub(col + 1, col + 2) ~= ".." then seal_ok = false end
+          elseif pd.side == "S" then
+            local col = entry.x + pd.at
+            if level.grid.rows[entry.y + entry.h - 1]:sub(col + 1, col + 2) ~= "##" then seal_ok = false end
+            if level.grid.rows[entry.y + entry.h]:sub(col + 1, col + 2) ~= "##" then seal_ok = false end
+          end
+        end
+      end
+    end
+    check(seal_ok, "puertos sin conexion sellados seed " .. seed)
+    check(Assembler.tile_at(level, -1, 0) == "#" and Assembler.tile_at(level, level.w, 0) == "#", "tile_at fuera de limites solido")
   end
 end
-check(sig_count >= 10, "variedad de mapas en 20 semillas (" .. sig_count .. ")")
+check(sig_count >= 50, "variedad de mapas (>=50 firmas) (" .. sig_count .. ")")
+check(size_count >= 30, "variedad de tamanios (" .. size_count .. ")")
+check(start_count >= 10, "posicion inicial varia (" .. start_count .. ")")
+check(vert_tree >= 100 and horiz_tree >= 100, "conexiones en ambos ejes (" .. horiz_tree .. "H/" .. vert_tree .. "V)")
+check(stacked_h > 0 and max_h > 30, "mapas apilados en vertical (max h " .. max_h .. ")")
+check(max_w > 60, "mapas mas anchos que una sala (max w " .. max_w .. ")")
+check(extra_seeds >= 1 and extras_total >= 1, "algunos mapas con atajos extra (" .. extra_seeds .. " seeds, " .. extras_total .. " atajos)")
 check(Assembler.assemble(2147483646) ~= nil, "semilla grande")
 check(Assembler.assemble(0) ~= nil, "semilla cero")
 
 -- ===== Populate / Run =====
 for seed = 1, 30 do
   local run = Run.new(seed)
-  check(run ~= nil, "run nueva seed " .. seed)
+  check(run ~= nil and run.level ~= nil, "run nueva seed " .. seed)
   if run then
     local total_enemies = 0
     for _, id in ipairs(Graph.order) do
       local node = Graph.nodes[id]
+      local entry = run.level.nodes[id]
       local room = run.rooms[id]
       check(room ~= nil, "poblacion de " .. id)
-      if room then
+      if room and entry then
         local fn = room.enemies
         total_enemies = total_enemies + #fn
+        local rx0, rx1 = entry.x * 16, (entry.x + entry.w) * 16
+        local ry0, ry1 = entry.y * 16, (entry.y + entry.h) * 16
+        local floor_y = (entry.y + entry.h - 2) * 16
         if node.kind == "combat" then
-          check(#fn == 3, id .. ": 3 enemigos")
+          check(#fn == 4, id .. ": 4 enemigos")
           local min_sep = true
           for i = 1, #fn do
             local e = fn[i]
             local spec = Enemies.spec(e.kind)
             check(e.kind == "aldeano" or e.kind == "mastin", id .. ": tipo de enemigo")
-            check(e.x >= 16 and e.x + spec.w <= 20 * 16 - 16, id .. ": enemigo en limites")
-            check(e.y == 13 * 16 - spec.h, id .. ": enemigo sobre el suelo")
-            check((e.x + spec.w / 2) - 16 >= 48, id .. ": enemigo lejos de la entrada")
+            check(e.x >= rx0 + 16 and e.x + spec.w <= rx1 - 16, id .. ": enemigo dentro de la sala")
+            check(e.y == floor_y - spec.h, id .. ": enemigo sobre el suelo")
+            check(e.y >= ry0 and e.y + spec.h <= ry1, id .. ": enemigo en limites verticales")
             for j = i + 1, #fn do
               local o = fn[j]
               local ospec = Enemies.spec(o.kind)
@@ -294,32 +401,42 @@ for seed = 1, 30 do
           check(room.chest == nil and room.altar == nil and room.goal == nil, id .. ": sin objetos de otro tipo")
         elseif node.kind == "elite" then
           check(#fn == 1 and fn[1].kind == "fantasma" and fn[1].elite == true, id .. ": un fantasma elite")
+          check(fn[1].x >= rx0 and fn[1].x + 14 <= rx1 and fn[1].y >= ry0 and fn[1].y + 18 <= ry1,
+            id .. ": elite dentro de sala")
         else
           check(#fn == 0, id .. ": sin enemigos")
         end
-        if node.kind == "treasure" then
+        if node.kind == "special" then
           check(room.chest ~= nil and room.chest.w == 24, id .. ": cofre presente")
+          check(room.chest.cx >= rx0 and room.chest.cx <= rx1, id .. ": cofre en sala")
         else
           check(room.chest == nil, id .. ": sin cofre")
         end
         if node.kind == "forge_start" or node.kind == "forge_mid" then
           check(room.altar ~= nil and room.altar.w == 28, id .. ": altar presente")
+          check(room.altar.cx >= rx0 and room.altar.cx <= rx1, id .. ": altar en sala")
         else
           check(room.altar == nil, id .. ": sin altar")
         end
+        if node.kind == "forge_start" then
+          check(room.spawn ~= nil and room.spawn.floor_y == floor_y, id .. ": spawn en suelo")
+        else
+          check(room.spawn == nil, id .. ": sin spawn")
+        end
         if node.kind == "exit" then
           check(room.goal ~= nil and room.goal.w == 32, id .. ": meta presente")
+          check(room.goal.cx >= rx0 and room.goal.cx <= rx1, id .. ": meta en sala")
         else
           check(room.goal == nil, id .. ": sin meta")
         end
         local torch_ok = true
         for _, t in ipairs(room.torches) do
-          if t.x < 16 or t.x > 20 * 16 - 16 then torch_ok = false end
+          if t.x < rx0 + 16 or t.x > rx1 - 16 or t.y < ry0 or t.y > ry1 then torch_ok = false end
         end
-        check(torch_ok, id .. ": antorchas dentro")
+        check(torch_ok, id .. ": antorchas dentro de la sala")
       end
     end
-    check(total_enemies <= 16, "presupuesto de enemigos por run")
+    check(total_enemies >= 16 and total_enemies <= 20, "presupuesto de enemigos por run (" .. total_enemies .. ")")
     if seed <= 5 then
       local again = Run.new(seed)
       local same = true
@@ -332,17 +449,249 @@ for seed = 1, 30 do
       end
       check(same, "poblacion determinista seed " .. seed)
     end
-    -- estado de run
     check(not Run.is_cleared(run, "combate_a"), "run: sala no limpia al inicio")
     Run.mark_cleared(run, "combate_a")
     check(Run.is_cleared(run, "combate_a"), "run: marcar limpia")
-    Run.mark_looted(run, "tesoro")
-    check(Run.is_looted(run, "tesoro"), "run: marcar saqueada")
+    Run.mark_looted(run, "especial")
+    check(Run.is_looted(run, "especial"), "run: marcar saqueada")
     check(Run.add_fragments(run, 5) == 5, "run: suma fragmentos")
     check(Run.player_damage({ dmg = 2 }, run) == 2, "run: dano base")
     run.mods.dmg_mult = 1.25
     check(approx(Run.player_damage({ dmg = 2 }, run), 2.5), "run: multiplicador de dano")
   end
+end
+
+-- ===== Escaleras: fisica H/h (trampilla one-way al caer, atravesable trepando) =====
+local hquery = function(tx, ty)
+  if ty == 5 and (tx == 2 or tx == 3) then return "h" end
+  if ty >= 8 then return "#" end
+  return "."
+end
+local hbody = { x = 2 * 16, y = 0, w = 10, h = 14, vx = 0, vy = 120, on_ground = false }
+for i = 1, 60 do
+  hbody.vy = math.min(320, hbody.vy + 700 / 60)
+  Physics.move(hbody, 1 / 60, 16, hquery)
+end
+check(approx(hbody.y, 5 * 16 - 14) and hbody.on_ground == true, "escalera H sostiene al caer")
+local hbody2 = { x = 2 * 16, y = 0, w = 10, h = 14, vx = 0, vy = 120, on_ground = false, climbing = true }
+for i = 1, 60 do
+  hbody2.vy = math.min(320, hbody2.vy + 700 / 60)
+  Physics.move(hbody2, 1 / 60, 16, hquery)
+end
+check(approx(hbody2.y, 8 * 16 - 14), "escalera H atravesable al trepar")
+
+-- ===== Camara 2D =====
+local Camera = require("src.camera")
+check(Camera.clamp_axis(-5, 320, 1000) == 0, "camara clamp izquierda")
+check(Camera.clamp_axis(900, 320, 1000) == 680, "camara clamp derecha")
+check(Camera.clamp_axis(10, 320, 200) == -60, "camara centra si mundo < vista")
+local cm = Camera.new(320, 240, { smooth = 8, lookahead = 24 })
+cm:snap(160, 120, 2000, 1000, 1)
+check(approx(cm.x, 160 + 24 - 160) and approx(cm.y, 0), "camara snap con look-ahead")
+local cm0 = Camera.new(320, 240, { lookahead = 24 })
+cm0:snap(50, 120, 2000, 1000, -1)
+check(cm0.x == 0, "camara clamp al borde izquierdo")
+cm0:snap(1950, 1000, 2000, 1000, 1)
+check(approx(cm0.x, 2000 - 320) and approx(cm0.y, 1000 - 240), "camara clamp derecha/inferior")
+local c1 = Camera.new(320, 240, { lookahead = 24 })
+c1:snap(1000, 500, 4000, 2000, 1)
+local c2 = Camera.new(320, 240, { lookahead = 24 })
+c2:snap(1000, 500, 4000, 2000, -1)
+check(c1.x > c2.x, "camara look-ahead segun direccion")
+local c3 = Camera.new(320, 240)
+c3:snap(1000, 500, 4000, 2000, 1)
+for i = 1, 120 do c3:update(1 / 60, 1600, 900, 1, 4000, 2000) end
+check(math.abs(c3.x - (1600 + 24 - 160)) < 2 and math.abs(c3.y - (900 - 240 * 0.64)) < 2, "camara converge al objetivo")
+check(c3.x >= 0 and c3.x <= 4000 - 320 and c3.y >= 0 and c3.y <= 2000 - 240, "camara dentro de limites")
+local c4 = Camera.new(320, 240)
+c4:snap(500, 400, 4000, 2000, 1)
+local x4 = c4.x
+c4:update(0, 2000, 1500, 1, 4000, 2000)
+c4:update(-1, 2000, 1500, 1, 4000, 2000)
+check(c4.x == x4, "camara ignora dt invalido")
+local c5 = Camera.new(320, 240, { lookahead = 24, look_k = 4, smooth = 8 })
+c5:snap(1000, 500, 4000, 2000, 1)
+local xr = c5.x
+for i = 1, 60 do c5:update(1 / 60, 1000, 500, -1, 4000, 2000) end
+check(c5.x < xr, "camara gira look-ahead suavemente")
+
+-- ===== Escaleras (logica pura + recorrido real por el mapa) =====
+local Climb = require("src.climb")
+local climb_rows = {
+  "............",
+  "....HH......",
+  "....HH......",
+  "....HH......",
+  "....HH......",
+  "....HH......",
+  "....HH......",
+  "....HH......",
+  "....##......",
+  "....##......",
+}
+local function climb_query(tx, ty)
+  if ty < 0 or ty >= #climb_rows then return "#" end
+  local row = climb_rows[ty + 1]
+  if tx < 0 or tx >= #row then return "#" end
+  return row:sub(tx + 1, tx + 1)
+end
+local cb = { x = 74, y = 8 * 16 - 18, w = 12, h = 18, vx = 0, vy = 0, on_ground = true }
+check(Climb.overlaps(climb_query, cb, 16), "cuerpo en suelo solapa escalera N")
+check(Climb.up_entry(climb_query, cb, 16), "up_entry en escalera N")
+check(not Climb.down_entry(climb_query, cb, 16), "down_entry falso sobre suelo solido")
+check(Climb.ladder_center(climb_query, cb, 16) == 80, "ladder_center en el centro del hueco")
+local top_map = {
+  "............",
+  "............",
+  "....hh......",
+  "............",
+}
+local function top_query(tx, ty)
+  if ty < 0 or ty >= #top_map then return "#" end
+  local row = top_map[ty + 1]
+  if tx < 0 or tx >= #row then return "#" end
+  return row:sub(tx + 1, tx + 1)
+end
+local tb = { x = 74, y = 15, w = 12, h = 18 } -- pies en y=33, dentro de fila 2
+check(Climb.top_of_ladder(top_query, tb, 16) == true and tb.y == 2 * 16 - 18, "top_of_ladder ajusta al borde superior")
+local tb_mid = { x = 74, y = 2 * 16 - 18 + 20, w = 12, h = 18 }
+check(Climb.top_of_ladder(climb_query, tb_mid, 16) == false, "top_of_ladder falso en medio del tramo")
+local tb_air = { x = 74, y = 10, w = 12, h = 18 }
+check(Climb.top_of_ladder(climb_query, tb_air, 16) == false, "top_of_ladder falso en el aire")
+local s_map = {
+  "............",
+  "............",
+  "....hh......",
+  "....##......",
+  "....##......",
+}
+local function s_query(tx, ty)
+  if ty < 0 or ty >= #s_map then return "#" end
+  local row = s_map[ty + 1]
+  if tx < 0 or tx >= #row then return "#" end
+  return row:sub(tx + 1, tx + 1)
+end
+local sb = { x = 74, y = 2 * 16 - 18, w = 12, h = 18, on_ground = true }
+check(Climb.down_entry(s_query, sb, 16), "down_entry sobre boca S")
+check(Climb.up_entry(s_query, sb, 16), "up_entry sobre boca S")
+
+-- Recorrido vertical real sobre un nivel ensamblado
+local vc_level, vc_conn = nil, nil
+for seed = 1, 60 do
+  local lv = Assembler.assemble(seed)
+  for _, c in ipairs(lv.connections) do
+    if c.axis == "v" then vc_level, vc_conn = lv, c break end
+  end
+  if vc_conn then break end
+end
+check(vc_conn ~= nil, "hay conexion vertical en alguna semilla")
+if vc_conn then
+  local top = vc_level.nodes[vc_conn.a]
+  local bottom = vc_level.nodes[vc_conn.b]
+  local function grid_query(tx, ty)
+    if tx < 0 or ty < 0 or tx >= vc_level.w or ty >= vc_level.h then return "#" end
+    return vc_level.grid.rows[ty + 1]:sub(tx + 1, tx + 1)
+  end
+  local center = vc_conn.x0 * 16 + 16
+  local top_floor = (top.y + top.h - 2) * 16
+  local bot_floor = (bottom.y + bottom.h - 2) * 16
+  local body = { x = center - 6, y = top_floor - 18, w = 12, h = 18, vx = 0, vy = 0, on_ground = true }
+  check(Climb.down_entry(grid_query, body, 16), "boca S del mapa permite bajar")
+  check(math.abs(Climb.ladder_center(grid_query, body, 16) - center) < 0.01, "centro de escalera del mapa alineado")
+  body.climbing = true
+  body.on_ground = false
+  local landed = false
+  for i = 1, 900 do
+    body.vy = Climb.SPEED
+    body.vx = 0
+    Physics.move(body, 1 / 60, 16, grid_query)
+    if body.on_ground then body.climbing = false; landed = true; break end
+  end
+  check(landed and math.abs(body.y + body.h - bot_floor) < 0.05, "trepar hacia abajo aterriza en el suelo inferior")
+  check(math.abs((body.x + body.w / 2) - center) <= 0.01, "trepar mantiene la columna")
+  local body2 = { x = center - 6, y = bot_floor - 18, w = 12, h = 18, vx = 0, vy = 0, on_ground = true, climbing = false }
+  check(Climb.up_entry(grid_query, body2, 16), "escalera N del mapa permite subir")
+  body2.climbing = true
+  body2.on_ground = false
+  local arrived = false
+  for i = 1, 900 do
+    body2.vy = -Climb.SPEED
+    body2.vx = 0
+    Physics.move(body2, 1 / 60, 16, grid_query)
+    if Climb.top_of_ladder(grid_query, body2, 16) then
+      body2.climbing = false
+      body2.on_ground = true
+      body2.vy = 0
+      arrived = true
+      break
+    end
+  end
+  check(arrived and math.abs(body2.y + body2.h - top_floor) < 0.05, "trepar hacia arriba sale al suelo superior")
+  body2.climbing = false
+  for i = 1, 20 do
+    body2.vy = math.min(320, body2.vy + 700 / 60)
+    Physics.move(body2, 1 / 60, 16, grid_query)
+  end
+  check(math.abs(body2.y + body2.h - top_floor) < 0.05 and body2.on_ground == true, "se sostiene en la boca S tras salir")
+  -- No se puede salir de la sala superior por la boca si se sella: la celda H se vuelve solida
+  local sealed = function(tx, ty)
+    if ty == top.y + top.h - 1 and (tx == vc_conn.x0 or tx == vc_conn.x0 + 1) then return "#" end
+    return grid_query(tx, ty)
+  end
+  local body3 = { x = center - 6, y = top_floor - 18, w = 12, h = 18, vx = 0, vy = 0, on_ground = true, climbing = true }
+  local max_feet = 0
+  for i = 1, 120 do
+    body3.vy = Climb.SPEED
+    Physics.move(body3, 1 / 60, 16, sealed)
+    max_feet = math.max(max_feet, body3.y + body3.h)
+  end
+  check(max_feet <= top_floor + 16.01, "puerta sellada bloquea la escalera")
+end
+
+-- ===== Navegacion (rutas entre salas) =====
+local Nav = require("src.nav")
+for seed = 1, 20 do
+  local lv = Assembler.assemble(seed)
+  for _, id in ipairs(Graph.order) do
+    local path = Nav.path(lv, Graph.START, id)
+    check(path ~= nil, "ruta a " .. id .. " seed " .. seed)
+    if path then
+      if id == Graph.START then
+        check(#path == 0, "ruta trivial start seed " .. seed)
+      else
+        local cur = Graph.START
+        local visited = { [cur] = true }
+        local ok = true
+        for _, ci in ipairs(path) do
+          local c = lv.connections[ci]
+          local other = (c.a == cur) and c.b or c.a
+          if other == cur or visited[other] then ok = false end
+          visited[other] = true
+          cur = other
+        end
+        check(ok and cur == id, "ruta valida a " .. id .. " seed " .. seed)
+      end
+    end
+  end
+  local trivial = Nav.path(lv, "salida", "salida")
+  check(trivial ~= nil and #trivial == 0, "ruta trivial salida")
+  check(Nav.path(lv, "salida", "inexistente") == nil, "ruta a sala inexistente nil")
+  local done = {}
+  local order = { "especial", "elite", "forja_media", "salida" }
+  local target, ci = Nav.choose_target(lv, Graph.START, order, done)
+  check(target == "especial" and ci ~= nil, "objetivo inicial especial")
+  done.especial = true
+  target, ci = Nav.choose_target(lv, Graph.START, order, done)
+  check(target == "elite" and ci ~= nil, "objetivo siguiente elite")
+  done.elite = true
+  target = Nav.choose_target(lv, Graph.START, order, done)
+  check(target == "forja_media", "objetivo siguiente forja media")
+  done.forja_media = true
+  target = Nav.choose_target(lv, Graph.START, order, done)
+  check(target == "salida", "objetivo final salida")
+  done.salida = true
+  target = Nav.choose_target(lv, Graph.START, order, done)
+  check(target == nil, "sin objetivos pendientes")
 end
 
 -- ===== Economy =====

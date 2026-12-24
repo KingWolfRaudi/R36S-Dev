@@ -11,6 +11,7 @@ El juego lee el mando por **SDL GameController** (`isGamepad`). Funcionan mandos
 | Acción | Botón (Xbox / SDL) | R36S (logical) | Alternativa teclado |
 |---|---|---|---|
 | Mover | Stick izquierdo / cruceta izquierda | Stick / cruceta | Flechas o A / D |
+| Escalera (subir/bajar) | Cruceta arriba/abajo en el hueco | Arriba/Abajo | Arriba/Abajo o W/S (A salta y suelta) |
 | Correr | **Doble toque + mantener** la dirección (ventana 0,28 s) | Igual | Igual |
 | Saltar / confirmar | **A** (en el aire: **doble salto** en bolita) | A (derecha, `a`) | Z / Espacio / C (segundo toque en el aire: doble salto) |
 | Garra (combo de 3) | **X** | X (arriba, `x`) | X / J / V |
@@ -30,6 +31,7 @@ Notas:
 - **Doble salto**: pulsa A otra vez en el aire; el lobo se convierte en bolita girando y da un segundo impulso. Al tocar suelo se recupera.
 - Los gatillos **L2/R2** se leen como ejes SDL (umbral > 0,5), no como botones; por eso comparten acción con LB/RB.
 - **Interactuar** es solo cruceta arriba (teclado: Arriba / W). El stick hacia arriba no abre la forja.
+- **Escaleras y trampillas**: en los huecos con escalera (`H` entre salas) sube/baja con Arriba/Abajo (cruceta o stick); al llegar al suelo sale solo. En una trampilla del suelo (`h`) pulsa Abajo para bajar; Arriba para subir. **A** salta y suelta la escalera; una dirección horizontal también te suelta. Las puertas laterales se cruzan caminando; si la sala tiene enemigos, se cierran con una reja roja hasta limpiarla.
 
 ## Menús
 
@@ -60,4 +62,4 @@ joystick=Xbox 360 Controller is_gamepad=true
 
 ## Resumen de una línea
 
-**Mover** stick/cruceta · **A** saltar/confirmar · **X** garra · **B** rodada/cerrar · **Y** parry · **RB/R2** aullido · **LB/L2** amuleto · **Cruceta arriba** forja · **Start** pausa · **Select** atrás/salir · **Fn+Start** salir.
+**Mover** stick/cruceta · **Arriba/Abajo** escalera o forja · **A** saltar/confirmar · **X** garra · **B** rodada/cerrar · **Y** parry · **RB/R2** aullido · **LB/L2** amuleto · **Start** pausa · **Select** atrás/salir · **Fn+Start** salir.

@@ -205,9 +205,12 @@ local function update_fantasma(e, dt, world)
   local side = e.dir >= 0 and 1 or -1
   local tx = pcx + side * 28 - e.w / 2
   local ty = pcy - 4 - e.h / 2
-  local max_x = (world.width or 20) * world.ts - e.w - 8
-  tx = clamp(tx, 8, max_x)
-  ty = clamp(ty, 24, (world.floor_y or 208) - e.h - 2)
+  local min_x = world.min_x or 8
+  local max_x = world.max_x and (world.max_x - e.w) or ((world.width or 20) * (world.ts or 16) - e.w - 8)
+  local min_y = world.min_y or 24
+  local max_y = world.max_y and (world.max_y - e.h) or ((world.floor_y or 208) - e.h - 2)
+  tx = clamp(tx, min_x, math.max(min_x, max_x))
+  ty = clamp(ty, min_y, math.max(min_y, max_y))
   local dx = tx - e.x
   local dy = ty - e.y
   local dist = math.sqrt(dx * dx + dy * dy)
@@ -226,8 +229,8 @@ local function update_fantasma(e, dt, world)
     local offset_x = (world.rng and world.rng:int(30, 46) or 34) * new_side
     local nx = pcx + offset_x - e.w / 2
     local ny = pcy - 14 - e.h / 2 + (world.rng and world.rng:int(-6, 6) or 0)
-    e.x = clamp(nx, 8, max_x)
-    e.y = clamp(ny, 24, (world.floor_y or 208) - e.h - 2)
+    e.x = clamp(nx, min_x, math.max(min_x, max_x))
+    e.y = clamp(ny, min_y, math.max(min_y, max_y))
     e.flash = 0.2
   end
 
