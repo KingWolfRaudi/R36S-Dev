@@ -1,0 +1,17 @@
+[package]
+name = "r36s-pad-hid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "R36S daemon: reads r36s_Gamepad evdev and feeds a USB HID gamepad gadget (/dev/hidg0)"
+
+[[bin]]
+name = "r36s-pad-hid"
+path = "src/main.rs"
+
+[dependencies]
+r36s-input = { path = "../../crates/r36s-input" }
+anyhow.workspace = true
+clap = { workspace = true, features = ["derive"] }
+ctrlc.workspace = true

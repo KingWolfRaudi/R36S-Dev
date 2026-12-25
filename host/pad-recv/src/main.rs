@@ -1,8 +1,9 @@
-//! r36s-pad-recv — host receiver for the R36S pad agent.
+//! r36s-pad-recv - host receiver for the R36S pad agent.
 //!
 //! Listens for `StatePacket` UDP datagrams and feeds a virtual Xbox 360
-//! controller through ViGEmBus (Windows). With `--print` (or on non-Windows
-//! platforms) it only prints state changes and link statistics.
+//! controller through ViGEmBus (Windows) or /dev/uinput (Linux). With
+//! `--print` (or on other non-Windows platforms) it only prints state changes
+//! and link statistics.
 //!
 //! Watchdog: if no valid packet arrives for `--timeout-ms`, the virtual pad is
 //! reset to neutral so buttons never stay stuck.
@@ -81,10 +82,129 @@ impl Backend {
     }
 }
 
-#[cfg(not(windows))]
+#[cfg(target_os = "linux")]
+struct Backend {
+    device: evdev::uinput::VirtualDevice,
+    last: Option<StatePacket>,
+}
+
+#[cfg(target_os = "linux")]
+impl Backend {
+    fn new() -> Result<Self> {
+        use evdev::{
+            uinput::VirtualDevice, AbsInfo, AbsoluteAxisCode, AttributeSet, BusType, InputId,
+            KeyCode, UinputAbsSetup,
+        };
+
+        let mut keys = AttributeSet::<KeyCode>::new();
+        for key in [
+            KeyCode::BTN_SOUTH,
+            KeyCode::BTN_EAST,
+            KeyCode::BTN_WEST,
+            KeyCode::BTN_NORTH,
+            KeyCode::BTN_TL,
+            KeyCode::BTN_TR,
+            KeyCode::BTN_SELECT,
+            KeyCode::BTN_START,
+            KeyCode::BTN_MODE,
+            KeyCode::BTN_THUMBL,
+            KeyCode::BTN_THUMBR,
+        ] {
+            keys.insert(key);
+        }
+
+        let stick = |code| {
+            UinputAbsSetup::new(code, AbsInfo::new(0, -32767, 32767, 0, 0, 0))
+        };
+        let trigger = |code| UinputAbsSetup::new(code, AbsInfo::new(0, 0, 255, 0, 0, 0));
+        let hat = |code| UinputAbsSetup::new(code, AbsInfo::new(0, -1, 1, 0, 0, 0));
+
+        let device = VirtualDevice::builder()?
+            .name("R36S Virtual Gamepad")
+            .input_id(InputId::new(BusType::BUS_USB, 0x045e, 0x028e, 0x0114))
+            .with_keys(&keys)?
+            .with_absolute_axis(&stick(AbsoluteAxisCode::ABS_X))?
+            .with_absolute_axis(&stick(AbsoluteAxisCode::ABS_Y))?
+            .with_absolute_axis(&stick(AbsoluteAxisCode::ABS_RX))?
+            .with_absolute_axis(&stick(AbsoluteAxisCode::ABS_RY))?
+            .with_absolute_axis(&trigger(AbsoluteAxisCode::ABS_Z))?
+            .with_absolute_axis(&trigger(AbsoluteAxisCode::ABS_RZ))?
+            .with_absolute_axis(&hat(AbsoluteAxisCode::ABS_HAT0X))?
+            .with_absolute_axis(&hat(AbsoluteAxisCode::ABS_HAT0Y))?
+            .build()?;
+        Ok(Self { device, last: None })
+    }
+
+    fn update(&mut self, p: &StatePacket) -> Result<()> {
+        use evdev::{AbsoluteAxisCode as Abs, EventType, InputEvent, KeyCode as Key};
+
+        let prev = self.last.unwrap_or_default();
+        let mut events = Vec::with_capacity(32);
+        for (xbit, key) in [
+            (r36s_input::x360::A, Key::BTN_SOUTH),
+            (r36s_input::x360::B, Key::BTN_EAST),
+            (r36s_input::x360::X, Key::BTN_WEST),
+            (r36s_input::x360::Y, Key::BTN_NORTH),
+            (r36s_input::x360::LEFT_SHOULDER, Key::BTN_TL),
+            (r36s_input::x360::RIGHT_SHOULDER, Key::BTN_TR),
+            (r36s_input::x360::BACK, Key::BTN_SELECT),
+            (r36s_input::x360::START, Key::BTN_START),
+            (r36s_input::x360::GUIDE, Key::BTN_MODE),
+            (r36s_input::x360::LEFT_THUMB, Key::BTN_THUMBL),
+            (r36s_input::x360::RIGHT_THUMB, Key::BTN_THUMBR),
+        ] {
+            let old = prev.buttons & xbit != 0;
+            let new = p.buttons & xbit != 0;
+            if old != new {
+                events.push(InputEvent::new(EventType::KEY.0, key.0, new as i32));
+            }
+        }
+        let mut axis = |code: Abs, old: i32, new: i32| {
+            if old != new {
+                events.push(InputEvent::new(EventType::ABSOLUTE.0, code.0, new));
+            }
+        };
+        axis(Abs::ABS_X, prev.lx as i32, p.lx as i32);
+        axis(Abs::ABS_Y, -(prev.ly as i32), -(p.ly as i32));
+        axis(Abs::ABS_RX, prev.rx as i32, p.rx as i32);
+        axis(Abs::ABS_RY, -(prev.ry as i32), -(p.ry as i32));
+        axis(Abs::ABS_Z, prev.left_trigger as i32, p.left_trigger as i32);
+        axis(Abs::ABS_RZ, prev.right_trigger as i32, p.right_trigger as i32);
+
+        let hat = |buttons: u16| -> (i32, i32) {
+            let x = if buttons & r36s_input::x360::DPAD_RIGHT != 0 {
+                1
+            } else if buttons & r36s_input::x360::DPAD_LEFT != 0 {
+                -1
+            } else {
+                0
+            };
+            let y = if buttons & r36s_input::x360::DPAD_DOWN != 0 {
+                1
+            } else if buttons & r36s_input::x360::DPAD_UP != 0 {
+                -1
+            } else {
+                0
+            };
+            (x, y)
+        };
+        let (ox, oy) = hat(prev.buttons);
+        let (nx, ny) = hat(p.buttons);
+        axis(Abs::ABS_HAT0X, ox, nx);
+        axis(Abs::ABS_HAT0Y, oy, ny);
+
+        if !events.is_empty() {
+            self.device.emit(&events)?;
+        }
+        self.last = Some(*p);
+        Ok(())
+    }
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 struct Backend;
 
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "linux")))]
 impl Backend {
     fn new() -> Result<Self> {
         Ok(Backend)
@@ -120,21 +240,25 @@ fn main() -> Result<()> {
         args.poll_ms = 100;
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     if !args.print {
-        eprintln!("r36s-pad-recv: ViGEm backend is Windows-only; falling back to --print");
+        eprintln!("r36s-pad-recv: no virtual pad backend on this OS; falling back to --print");
         args.print = true;
     }
 
     let sock = UdpSocket::bind((args.bind.as_str(), args.port))
         .map_err(|e| anyhow::anyhow!("cannot bind UDP {}:{}: {e}", args.bind, args.port))?;
     sock.set_read_timeout(Some(Duration::from_millis(args.poll_ms)))?;
+    let mode = if args.print {
+        "print"
+    } else if cfg!(windows) {
+        "ViGEm"
+    } else {
+        "uinput"
+    };
     eprintln!(
         "r36s-pad-recv: listening on {}:{} ({} mode, watchdog {} ms)",
-        args.bind,
-        args.port,
-        if args.print { "print" } else { "ViGEm" },
-        args.timeout_ms
+        args.bind, args.port, mode, args.timeout_ms
     );
 
     let stop = Arc::new(AtomicBool::new(false));

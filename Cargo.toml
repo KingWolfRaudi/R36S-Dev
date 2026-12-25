@@ -4,6 +4,7 @@ members = [
     "crates/r36s-input",
     "crates/r36s-transport",
     "tools/pad-agent",
+    "tools/pad-hid",
     "host/pad-recv",
     "launcher",
 ]

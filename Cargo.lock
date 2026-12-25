@@ -361,12 +361,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "r36s-pad-hid"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "ctrlc",
+ "r36s-input",
+]
+
+[[package]]
 name = "r36s-pad-recv"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "clap",
  "ctrlc",
+ "evdev",
+ "r36s-input",
  "r36s-transport",
  "vigem-client",
 ]

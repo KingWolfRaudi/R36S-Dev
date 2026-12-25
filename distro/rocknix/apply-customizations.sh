@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Apply R36S-Dev customizations to a clone of the ROCKNIX fork (branch next).
-# Usage: apply-customizations.sh <path-to-RocknixR36S> [path-to-r36s-pad-agent-aarch64] [path-to-r36s-launcher-aarch64]
-# (the launcher binary can also be passed via R36S_LAUNCHER_BIN; if omitted the
-# binary already committed in the fork is kept)
+# Usage: apply-customizations.sh <path-to-RocknixR36S> [path-to-r36s-pad-agent-aarch64] [path-to-r36s-launcher-aarch64] [path-to-r36s-pad-hid-aarch64]
+# (launcher and hid binaries can also be passed via R36S_LAUNCHER_BIN / R36S_PAD_HID_BIN;
+# if omitted the binary already committed in the fork is kept)
 set -euo pipefail
 
 if [ $# -lt 1 ]; then
@@ -66,6 +66,25 @@ open(path, "wb").write(data)
 PY
 grep -nE 'system\.(language|timezone)=' "$SYSCFG"
 
+echo "== 1d) USB HID gadget en el kernel (CONFIG_USB_CONFIGFS_F_HID) =="
+KCONF="$FORK_DIR/projects/ROCKNIX/devices/RK3326/linux/linux.aarch64.conf"
+python3 - "$KCONF" <<'PY'
+import re, sys
+path = sys.argv[1]
+data = open(path, "rb").read()
+old = b"# CONFIG_USB_CONFIGFS_F_HID is not set"
+if old in data:
+    data = data.replace(old, b"CONFIG_USB_CONFIGFS_F_HID=y")
+if b"CONFIG_USB_F_HID=y" not in data:
+    m = re.search(rb"^CONFIG_USB_F_FS=y(\r?\n)", data, re.M)
+    if not m:
+        sys.exit("error: CONFIG_USB_F_FS anchor not found in kernel config")
+    nl = b"\r\n" if m.group(1) == b"\r\n" else b"\n"
+    data = data[:m.end()] + b"CONFIG_USB_F_HID=y" + nl + data[m.end():]
+open(path, "wb").write(data)
+PY
+grep -nE 'CONFIG_USB_(F|CONFIGFS_F)_HID' "$KCONF"
+
 echo "== 2) overlay de panel r36s-panel4 horneado =="
 mkdir -p "$DEV/filesystem/usr/share/bootloader/overlays"
 cp "$ROOT/assets/overlays/r36s-panel4/mipi-panel.dtbo" \
@@ -79,10 +98,35 @@ if [ $# -ge 2 ] && [ -n "${2:-}" ]; then
         exit 1
     fi
     mkdir -p "$DEV/filesystem/usr/bin"
-    cp "$2" "$DEV/filesystem/usr/bin/r36s-pad-agent"
+    if [ ! "$2" -ef "$DEV/filesystem/usr/bin/r36s-pad-agent" ]; then
+        cp "$2" "$DEV/filesystem/usr/bin/r36s-pad-agent"
+    fi
     chmod 755 "$DEV/filesystem/usr/bin/r36s-pad-agent"
     ls -la "$DEV/filesystem/usr/bin/r36s-pad-agent"
 fi
+
+echo "== 3a) binario r36s-pad-hid y lanzador r36s-usb-hid en la imagen =="
+PAD_HID_BIN="${R36S_PAD_HID_BIN:-${4:-}}"
+if [ -n "$PAD_HID_BIN" ]; then
+    if [ ! -f "$PAD_HID_BIN" ]; then
+        echo "error: r36s-pad-hid binary not found: $PAD_HID_BIN" >&2
+        exit 1
+    fi
+    mkdir -p "$DEV/filesystem/usr/bin"
+    if [ ! "$PAD_HID_BIN" -ef "$DEV/filesystem/usr/bin/r36s-pad-hid" ]; then
+        cp "$PAD_HID_BIN" "$DEV/filesystem/usr/bin/r36s-pad-hid"
+    fi
+    chmod 755 "$DEV/filesystem/usr/bin/r36s-pad-hid"
+fi
+if [ -f "$DEV/filesystem/usr/bin/r36s-pad-hid" ]; then
+    chmod 755 "$DEV/filesystem/usr/bin/r36s-pad-hid"
+    ls -la "$DEV/filesystem/usr/bin/r36s-pad-hid"
+else
+    echo "aviso: no hay r36s-pad-hid en el fork (pasa el binario como 4o argumento o R36S_PAD_HID_BIN)" >&2
+fi
+cp "$HERE/files/r36s-usb-hid" "$DEV/filesystem/usr/bin/r36s-usb-hid"
+chmod 755 "$DEV/filesystem/usr/bin/r36s-usb-hid"
+ls -la "$DEV/filesystem/usr/bin/r36s-usb-hid"
 
 echo "== 3b) binario r36s-launcher (frontend nativo Rust) en la imagen =="
 LAUNCHER_BIN="${3:-${R36S_LAUNCHER_BIN:-}}"
@@ -92,7 +136,9 @@ if [ -n "$LAUNCHER_BIN" ]; then
         exit 1
     fi
     mkdir -p "$DEV/filesystem/usr/bin"
-    cp "$LAUNCHER_BIN" "$DEV/filesystem/usr/bin/r36s-launcher"
+    if [ ! "$LAUNCHER_BIN" -ef "$DEV/filesystem/usr/bin/r36s-launcher" ]; then
+        cp "$LAUNCHER_BIN" "$DEV/filesystem/usr/bin/r36s-launcher"
+    fi
     chmod 755 "$DEV/filesystem/usr/bin/r36s-launcher"
 fi
 if [ -f "$DEV/filesystem/usr/bin/r36s-launcher" ]; then

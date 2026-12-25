@@ -25,6 +25,9 @@ jobs:
       - name: Build R36S agent (aarch64)
         run: cargo build --release --locked --target aarch64-unknown-linux-gnu --bin r36s-pad-agent
 
+      - name: Build R36S HID gadget agent (aarch64)
+        run: cargo build --release --locked --target aarch64-unknown-linux-gnu --bin r36s-pad-hid
+
       - name: Build Windows receiver
         run: cargo build --release --locked --target x86_64-pc-windows-gnu --bin r36s-pad-recv
 
@@ -34,4 +37,5 @@ jobs:
           name: r36s-pad-binaries
           path: |
             target/aarch64-unknown-linux-gnu/release/r36s-pad-agent
+            target/aarch64-unknown-linux-gnu/release/r36s-pad-hid
             target/x86_64-pc-windows-gnu/release/r36s-pad-recv.exe

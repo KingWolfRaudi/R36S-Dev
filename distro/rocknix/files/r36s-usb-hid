@@ -1,0 +1,232 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0
+# R36S USB HID gamepad gadget wrapper.
+# Creates a standard USB HID gamepad on the OTG port and runs r36s-pad-hid.
+# Requires CONFIG_USB_CONFIGFS_F_HID=y in the kernel.
+#
+# Usage: r36s-usb-hid [--wait] [--] [r36s-pad-hid args...]
+#        r36s-usb-hid stop
+#        r36s-usb-hid status
+# --wait: if an OTG host device (hub/Ethernet) is attached, wait up to 300 s
+# for it to be unplugged before switching OTG to HID gadget mode.
+set -eu
+
+GADGET=/sys/kernel/config/usb_gadget/r36s_hid
+HID_PATH=/dev/hidg0
+CONFIGFS=/sys/kernel/config
+DAEMON="${R36S_PAD_HID:-}"
+if [ -z "$DAEMON" ]; then
+    if [ -x /usr/bin/r36s-pad-hid ]; then
+        DAEMON=/usr/bin/r36s-pad-hid
+    else
+        DAEMON=/storage/.local/bin/r36s-pad-hid
+    fi
+fi
+
+find_udc() {
+    ls -1 /sys/class/udc 2>/dev/null | head -n1
+}
+
+set_role_device() {
+    if [ -d /sys/class/typec/port0 ]; then
+        return 0
+    fi
+    for sw in /sys/class/usb_role/*/role; do
+        [ -w "$sw" ] || continue
+        if [ "$(cat "$sw" 2>/dev/null)" != "device" ]; then
+            echo device > "$sw" 2>/dev/null || true
+        fi
+    done
+}
+
+restore_host_role() {
+    if [ -x /usr/bin/usbgadget ]; then
+        /usr/bin/usbgadget disabled >/dev/null 2>&1 || true
+        return 0
+    fi
+    if [ -d /sys/class/typec/port0 ]; then
+        return 0
+    fi
+    # Do not switch to host while VBUS is externally supplied.
+    for state in /sys/class/udc/*/state; do
+        [ -r "$state" ] || continue
+        case "$(cat "$state" 2>/dev/null)" in
+            powered|default|address|configured|suspended) return 0 ;;
+        esac
+    done
+    for sw in /sys/class/usb_role/*/role; do
+        [ -w "$sw" ] || continue
+        echo host > "$sw" 2>/dev/null || true
+    done
+}
+
+cleanup_gadget() {
+    if [ -d "$GADGET" ]; then
+        if [ -f "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC" 2>/dev/null || true)" ]; then
+            echo "" > "$GADGET/UDC" 2>/dev/null || true
+        fi
+        if [ -L "$GADGET/configs/c.1/hid.usb0" ]; then
+            rm -f "$GADGET/configs/c.1/hid.usb0"
+        fi
+        if [ -d "$GADGET/functions/hid.usb0" ]; then
+            rmdir "$GADGET/functions/hid.usb0" 2>/dev/null || true
+        fi
+        if [ -d "$GADGET/configs/c.1/strings/0x409" ]; then
+            rmdir "$GADGET/configs/c.1/strings/0x409" 2>/dev/null || true
+        fi
+        if [ -d "$GADGET/configs/c.1" ]; then
+            rmdir "$GADGET/configs/c.1" 2>/dev/null || true
+        fi
+        if [ -d "$GADGET/strings/0x409" ]; then
+            rmdir "$GADGET/strings/0x409" 2>/dev/null || true
+        fi
+        rmdir "$GADGET" 2>/dev/null || true
+    fi
+}
+
+stop_other_gadgets() {
+    if [ -x /usr/bin/usbgadget ]; then
+        /usr/bin/usbgadget stop >/dev/null 2>&1 || true
+    fi
+    for udc_link in /sys/kernel/config/usb_gadget/*/UDC; do
+        [ -f "$udc_link" ] || continue
+        if [ -n "$(cat "$udc_link" 2>/dev/null || true)" ]; then
+            echo "" > "$udc_link" 2>/dev/null || true
+        fi
+    done
+}
+
+setup_gadget() {
+    if [ ! -d /sys/kernel/config/usb_gadget ]; then
+        mountpoint -q "$CONFIGFS" 2>/dev/null || mount -t configfs none "$CONFIGFS"
+    fi
+    modprobe -q usb_f_hid 2>/dev/null || true
+
+    # Refuse to switch role while a downstream USB device is attached to OTG.
+    UDC_NAME=$(find_udc)
+    if [ -n "$UDC_NAME" ] && grep -q configured "/sys/class/udc/$UDC_NAME/device/usb1/1-0:1.0/usb1-port1/state" 2>/dev/null; then
+        if [ "${WAIT_MODE:-0}" != "1" ]; then
+            echo "r36s-usb-hid: USB host device attached to OTG; unplug the hub/adapter first (or use --wait)" >&2
+            exit 3
+        fi
+        echo "r36s-usb-hid: waiting for OTG host device to be unplugged..." >&2
+        i=0
+        while grep -q configured "/sys/class/udc/$UDC_NAME/device/usb1/1-0:1.0/usb1-port1/state" 2>/dev/null; do
+            sleep 1
+            i=$((i + 1))
+            if [ "$i" -ge 300 ]; then
+                echo "r36s-usb-hid: timed out waiting for OTG host device unplug" >&2
+                exit 3
+            fi
+        done
+        echo "r36s-usb-hid: OTG free, setting up HID gadget" >&2
+    fi
+
+    cleanup_gadget
+    stop_other_gadgets
+    set_role_device
+    i=0
+    while [ -z "$(find_udc)" ] && [ "$i" -lt 20 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    UDC_NAME=$(find_udc)
+    if [ -z "$UDC_NAME" ]; then
+        echo "r36s-usb-hid: no UDC available after switching to device role" >&2
+        exit 5
+    fi
+
+    SERIAL=$(cat /storage/.cache/systemd-machine-id 2>/dev/null || cat /etc/machine-id 2>/dev/null || echo r36s)
+
+    mkdir -p "$GADGET"
+    echo 0x1209 > "$GADGET/idVendor"
+    echo 0x0001 > "$GADGET/idProduct"
+    echo 0x0100 > "$GADGET/bcdDevice"
+    echo 0x0200 > "$GADGET/bcdUSB"
+    echo 0 > "$GADGET/bDeviceClass"
+    echo 0 > "$GADGET/bDeviceSubClass"
+    echo 0 > "$GADGET/bDeviceProtocol"
+    mkdir -p "$GADGET/strings/0x409"
+    echo "R36S-Dev" > "$GADGET/strings/0x409/manufacturer"
+    echo "R36S USB Gamepad" > "$GADGET/strings/0x409/product"
+    echo "$SERIAL" > "$GADGET/strings/0x409/serialnumber"
+
+    mkdir -p "$GADGET/configs/c.1/strings/0x409"
+    echo 0xC0 > "$GADGET/configs/c.1/bmAttributes"
+    echo 0x32 > "$GADGET/configs/c.1/MaxPower"
+    echo "R36S HID Gamepad" > "$GADGET/configs/c.1/strings/0x409/configuration"
+
+    mkdir -p "$GADGET/functions/hid.usb0"
+    echo 0 > "$GADGET/functions/hid.usb0/protocol"
+    echo 0 > "$GADGET/functions/hid.usb0/subclass"
+    echo 16 > "$GADGET/functions/hid.usb0/report_length"
+    "$DAEMON" --dump-descriptor > "$GADGET/functions/hid.usb0/report_desc"
+    ln -s "$GADGET/functions/hid.usb0" "$GADGET/configs/c.1/hid.usb0"
+
+    echo "$UDC_NAME" > "$GADGET/UDC"
+    if [ "$(cat "$GADGET/UDC" 2>/dev/null || true)" != "$UDC_NAME" ]; then
+        echo "r36s-usb-hid: failed to bind gadget to UDC $UDC_NAME" >&2
+        cleanup_gadget
+        exit 4
+    fi
+
+    i=0
+    while [ ! -e "$HID_PATH" ] && [ "$i" -lt 20 ]; do
+        sleep 0.1
+        i=$((i + 1))
+    done
+    echo "r36s-usb-hid: ready on $UDC_NAME ($HID_PATH)"
+}
+
+run_hid() {
+    if [ ! -x "$DAEMON" ]; then
+        echo "r36s-usb-hid: r36s-pad-hid not found at $DAEMON" >&2
+        exit 2
+    fi
+    cleanup_done=0
+    on_exit() {
+        if [ "$cleanup_done" -eq 0 ]; then
+            cleanup_done=1
+            cleanup_gadget
+            restore_host_role
+        fi
+    }
+    trap on_exit EXIT INT TERM HUP
+    setup_gadget
+    set +e
+    "$DAEMON" "$@"
+    rc=$?
+    set -e
+    on_exit
+    exit "$rc"
+}
+
+case "${1:-start}" in
+    start)
+        shift || true
+        WAIT_MODE=0
+        if [ "${1:-}" = "--wait" ]; then
+            WAIT_MODE=1
+            shift
+        fi
+        [ "${1:-}" = "--" ] && shift
+        run_hid "$@"
+        ;;
+    stop)
+        cleanup_gadget
+        restore_host_role
+        echo "r36s-usb-hid: stopped"
+        ;;
+    status)
+        if [ -f "$GADGET/UDC" ] && [ -n "$(cat "$GADGET/UDC" 2>/dev/null || true)" ]; then
+            echo "active: $(cat "$GADGET/UDC")"
+        else
+            echo "inactive"
+            exit 1
+        fi
+        ;;
+    *)
+        echo "usage: $0 [start] [--] [r36s-pad-hid args...] | stop | status" >&2
+        exit 2
+        ;;
+esac

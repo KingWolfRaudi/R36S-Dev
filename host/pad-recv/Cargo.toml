@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Host receiver: UDP pad state from R36S -> virtual Xbox 360 controller (ViGEmBus on Windows) or text print"
+description = "Host receiver: UDP pad state from R36S -> virtual Xbox 360 controller (ViGEmBus on Windows, uinput on Linux) or text print"
 
 [[bin]]
 name = "r36s-pad-recv"
@@ -18,3 +18,7 @@ ctrlc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 vigem-client.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+evdev.workspace = true
+r36s-input = { path = "../../crates/r36s-input" }
