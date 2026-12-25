@@ -4,7 +4,13 @@ Estado: **MVP CERRADO (2026-12-21)** — probado de extremo a extremo con la con
 mando viGEm en Windows: 125 Hz estables, 0 pérdidas/errores, botones/ejes/triggers/L3/R3/
 D-pad/Fn=Guide y salida Fn+Start verificados; firewall permitido; agente ~2 % CPU y 6.3 MB RSS.
 Pendiente solo el push de los commits locales (credenciales) y, como extras opcionales,
-WebSocket/descubrimiento, remapeo configurable y variante HID gadget (requiere kernel con F_HID).
+WebSocket/descubrimiento y remapeo configurable.
+
+**Vía USB HID nativa (Linux, plug-and-play):** implementada en `tools/pad-hid/` (`r36s-pad-hid`)
++ `distro/rocknix/files/r36s-usb-hid`, pendiente de build del kernel del fork
+(`CONFIG_USB_CONFIGFS_F_HID=y`) y validación física en Ubuntu — ver
+[`gamepad-usb-hid.md`](gamepad-usb-hid.md). Incluye Ethernet real directo con adaptadores y
+backend `uinput` Linux en `r36s-pad-recv`.
 
 ## Componentes
 
@@ -89,6 +95,14 @@ Tamaños: agente 660 KB; receiver Windows 558 KB; receiver aarch64 595 KB (todos
 # salida limpia tras N segundos:
 .\r36s-pad-recv.exe --duration 30
 ```
+
+### Host Linux (receiver con uinput)
+```bash
+sudo ./r36s-pad-recv                # /dev/uinput → "R36S Virtual Gamepad" (IDs Xbox 360)
+./r36s-pad-recv --print             # solo diagnostico, sin permisos de uinput
+```
+Si no se ejecuta como root, dar acceso a `/dev/uinput` con una regla udev/grupo `input`
+(ver [`gamepad-usb-hid.md`](gamepad-usb-hid.md) §3.2).
 Firewall: Windows Defender (perfil Público) **bloquea UDP 47999 entrante** hasta permitir
 `r36s-pad-recv.exe` (aparece aviso de Seguridad de Windows al primer uso) o crear regla:
 `New-NetFirewallRule -DisplayName "r36s-pad-recv" -Direction Inbound -Program "C:\ruta\r36s-pad-recv.exe" -Protocol UDP -LocalPort 47999 -Action Allow -Profile Any`
@@ -160,8 +174,8 @@ systemctl start r36s-pad-agent
     `total=998 bad=0 lost=0 upd_err=0 link=up src=192.168.10.15`, y desenchufado limpiamente al salir.
 - **Push a GitHub**: pendiente de que el usuario pulse *Push origin* en GitHub Desktop (el CLI usa
   la credencial de `Hugin-Devs`; GitHub Desktop está autenticado como `KingWolfRaudi`).
-- Pendiente (requiere usuario):
-  1. Probar botones/ejes reales con el mando virtual (`joy.cpl`) o `--print`.
-  2. Verificar dirección de sticks (invert_y por defecto estándar; si algún eje sale al revés usar `--no-invert-y` o ajustar config).
-  3. Probar Fn+Start (salida) y EVIOCGRAB con ES (modo dedicado) con mandos físicos.
-  4. Medir latencia extremo a extremo (el RTT Ethernet PC<->consola es ~1 ms).
+- **USB HID nativo (Linux)**: `r36s-pad-hid` + `r36s-usb-hid` implementados; falta build del fork con `CONFIG_USB_CONFIGFS_F_HID=y`, actualizar la consola y validar en Ubuntu (`gamepad-usb-hid.md`).
+- **Pendiente (requiere usuario)**:
+  1. Probar botones/ejes con el mando virtual de nuevo (`uinput` Linux) y probar el HID directo.
+  2. Empujar el fork y lanzar Actions Build RK3326 + Release OTA (credencial actual sin permiso).
+  3. Probar Ethernet real directo con adaptadores y medir latencia extremo a extremo.

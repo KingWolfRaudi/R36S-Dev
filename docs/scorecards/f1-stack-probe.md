@@ -2,6 +2,7 @@
 
 - **Fecha de ejecución**: 2026-12-21, por SSH (`root@192.168.10.15`, autenticación por contraseña vía `plink`) sin pulsar botones en la consola.
 - **Estado**: ✅ **Ejecutado**. S1, S2 y S3 arrancan y renderizan en la unidad. **S2 confirmado con `frt_3.6`** (fallback `frt_3.5.2` no necesario).
+- **Ampliación 2026-12-25**: mando USB HID nativo en Linux (`r36s-pad-hid` + `r36s-usb-hid`, kernel fork con `CONFIG_USB_CONFIGFS_F_HID=y`) y backend `uinput` Linux en `r36s-pad-recv`; implementado y compilado, pendiente build/flash/validación física — ver `docs/guides/gamepad-usb-hid.md`.
 - **Método de lanzamiento**: ejecución directa del lanzador PortMaster desde SSH con `. /etc/profile` (`WAYLAND_DISPLAY=wayland-1`, `XDG_RUNTIME_DIR=/var/run/0-runtime-dir`, `SDL_VIDEODRIVER=wayland`, `SDL_AUDIODRIVER=pulseaudio`). `pm_platform_helper` (parche ROCKNIX en `mod_ROCKNIX.txt` → `portmaster_sway_fullscreen.sh`) pone la ventana en fullscreen sobre EmulationStation; ES sigue vivo debajo. No se pulsó A en ES.
 - **Datos adjuntos**: `docs/scorecards/f1-data/` (CSV de soak y screenshot S1).
 
@@ -89,6 +90,8 @@ Medido con `current_avg` de `/sys/class/power_supply/battery` con `status=Discha
 - [x] Soak de 60 min por stack y escenas de calibración 3D/2D densa (F3, ver `f3-calibration.md`).
 - [x] S2 con assets importados (texturas/audio): `tile.png` + `click.wav` en PCK y soak UI 60 min ✅.
 - [x] S3: audio SDL2/PipeWire (beep confirmado audible por el usuario ✅).
+- [ ] Mando USB HID nativo en Linux: build del fork con `CONFIG_USB_CONFIGFS_F_HID=y`, actualizar consola y validar en Ubuntu (ver `docs/guides/gamepad-usb-hid.md`).
+- [ ] Ethernet real directo con adaptadores + `r36s-pad-recv` Linux `uinput`: validar en Ubuntu.
 - [ ] Latencia de input extremo a extremo (no medida; no bloquea stacks ni juegos).
 - [ ] Push de commits locales (bloqueado por credenciales; el usuario lo hará desde GitHub Desktop).
 

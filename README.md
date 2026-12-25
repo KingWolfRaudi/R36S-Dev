@@ -46,6 +46,7 @@ scripts/                  # r36s-soak.sh (telemetría en consola), soak_summary.
 - [Guía del launcher nativo](docs/guides/launcher.md): arquitectura, controles, menú Sistema, OTA, integración en imagen y pruebas.
 - [Guía Sunshine + Moonlight](docs/guides/sunshine-moonlight.md): host Windows, emparejamiento, scripts ES, ViGEmBus.
 - [Agente gamepad por red (UDP)](docs/guides/gamepad-agent.md): protocolo, keymap, build, uso y resultados de pruebas.
+- [R36S como mando USB HID en Linux](docs/guides/gamepad-usb-hid.md): HID gadget nativo (kernel fork con F_HID, `r36s-pad-hid`/`r36s-usb-hid`), checks en Ubuntu y Ethernet real directo con `uinput`.
 - [ADR 0001 — Stack nativo R36S](docs/adr/0001-stack-nativo-r36s.md): decisión, contrato `R36S-Target v1`, presupuestos y alternativas descartadas.
 - [Guía de stacks de juego nativo](docs/guides/native-game-stacks.md): selector por estilo/alcance, reglas por stack, soak y arranque de un juego.
 - [Handoff roguelike de acción S1 (Dead Cells-like)](docs/guides/roguelike-s1-handoff.md): decisión, presupuesto, checklist de vertical slice y cómo continuar en una sesión nueva.

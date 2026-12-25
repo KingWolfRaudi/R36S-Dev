@@ -105,7 +105,7 @@ observación empírica de esta unidad concreta se indica.
 - **USB-C OTG** (datos; UDC `ff300000.usb`, `state=not attached` en reposo): usado como host con
   hub USB + Ethernet USB (QinHeng 10/100, `eth0` a 100 Mb/s, RTT consola↔PC ~1 ms).
   - Como gadget: configfs con NCM, ECM, RNDIS, MASS_STORAGE, F_FS; configs `cdc` y `mtp` en ROCKNIX.
-  - `CONFIG_USB_CONFIGFS_F_HID` **no** compilado en el kernel ROCKNIX actual → HID gadget requeriría kernel propio.
+  - `CONFIG_USB_CONFIGFS_F_HID` **no** está compilado en el kernel ROCKNIX oficial/nightly; el fork R36S-Dev lo habilita (`CONFIG_USB_CONFIGFS_F_HID=y`, `CONFIG_USB_F_HID=y`) y añade `/usr/bin/r36s-usb-hid` + `/usr/bin/r36s-pad-hid` para mando USB HID nativo (pendiente de build/flash/validación; ver `docs/guides/gamepad-usb-hid.md`).
 - **USB-C de carga** (independiente del OTG; carga probada OK).
 - **Jack 3.5 mm** (auriculares/mic).
 - **WiFi**: sin chip interno; solo por dongle USB (ROCKNIX recomienda Realtek/Ralink; p.ej. RTL8188).

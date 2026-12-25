@@ -61,7 +61,7 @@ El script es idempotente (sed + cp). Revisar el diff, commitear y push al fork; 
 
 ## Pendiente / ideas siguientes
 
-- Añadir `CONFIG_USB_CONFIGFS_F_HID=y` al kernel (para HID gadget, F3) en un segundo paso.
+- [x] Añadir `CONFIG_USB_CONFIGFS_F_HID=y` al kernel y daemon `r36s-pad-hid` + lanzador `r36s-usb-hid` (HID gadget nativo para Linux; commit local en el fork pendiente de push/build/validación — ver `docs/guides/gamepad-usb-hid.md`).
 - OPP/OC CPU (1416/1512), GPU (600/650), RAM (786 MHz) — patch de DTB/OPP inspirado en aArkOS
   (con validación y rollback); no incluir sin medir temperaturas/estabilidad.
 - Valorar quitar/opcional `tailscaled`/`smbd` por defecto (~50 MB RSS en reposo).
